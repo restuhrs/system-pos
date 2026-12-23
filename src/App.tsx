@@ -198,7 +198,7 @@ export default function App() {
 
   // Network connection state reading from native browser API
   const [isOnline, setIsOnline] = useState(typeof window !== 'undefined' ? navigator.onLine : true);
-  const { offlineQueue, quarantinedCount: hookQuarantinedCount, activeShift, systemSnapshot, clockDrift, integrityReport, onlineSalesData, refetch: refetchDashboard } = useDashboardData(isOnline, userRole);
+  const { offlineQueue, quarantinedCount: hookQuarantinedCount, activeShift, systemSnapshot, clockDrift, integrityReport, onlineSalesData, refetch: refetchDashboard } = useDashboardData(isOnline, userRole, isLoggedIn);
   const pendingSyncCount = offlineQueue.length;
   const quarantinedCount = hookQuarantinedCount;
   const syncStatus = selectSyncStatus(isOnline, pendingSyncCount, quarantinedCount);
@@ -748,6 +748,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!isLoggedIn) return;
     let isMounted = true;
     if (isOnline) {
       Promise.all([fetchCustomers(), fetchAppointments(), fetchTherapists(), fetchDiscounts(), fetchServices()])
@@ -759,7 +760,7 @@ export default function App() {
         .catch((err) => console.error("Batch offline load failed", err));
     }
     return () => { isMounted = false; };
-  }, [isOnline]);
+  }, [isOnline, isLoggedIn]);
 
   // Sync Engine Trigger
   useEffect(() => {

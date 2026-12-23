@@ -119,6 +119,7 @@ serve(async (req: Request) => {
     JSON.stringify({
       user,
       access_token: authData.session.access_token,
+      refresh_token: authData.session.refresh_token,
       expires_at: authData.session.expires_at,
     }),
     { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }

@@ -25,7 +25,7 @@ const getAsiaJakartaYesterdayStart = (todayStartStr: string) => {
 };
 
 
-export function useDashboardData(isOnline: boolean, userRole: string) {
+export function useDashboardData(isOnline: boolean, userRole: string, isLoggedIn: boolean = true) {
   const [offlineQueue, setOfflineQueue] = useState<any[]>([]);
   const [quarantinedCount, setQuarantinedCount] = useState<number>(0);
   const [activeShift, setActiveShift] = useState<any | null>(null);
@@ -60,7 +60,7 @@ export function useDashboardData(isOnline: boolean, userRole: string) {
         ]);
 
         let integrity = null;
-        if (isOnline) {
+        if (isOnline && isLoggedIn) {
           const { supabase } = await import('../lib/supabaseClient');
           integrity = await runIntegrityCheck(supabase, { runDbChecks: true, silent: true }).catch(() => null);
         } else {
@@ -107,10 +107,10 @@ export function useDashboardData(isOnline: boolean, userRole: string) {
       window.removeEventListener('focus', handleRevalidate);
       window.removeEventListener('visibilitychange', handleRevalidate);
     };
-  }, [userRole, isOnline]);
+  }, [userRole, isOnline, isLoggedIn]);
 
   const { data: onlineSalesData, isLoading: isLoadingOnline, refetch: refetchOnline } = useQuery({
-    queryKey: ['dashboard-sales', getAsiaJakartaStartOfDay()],
+    queryKey: ['dashboard-sales', getAsiaJakartaStartOfDay(), isLoggedIn],
     queryFn: async () => {
       const { supabase, isSupabaseReady } = await import('../lib/supabaseClient');
       if (!isSupabaseReady) throw new Error('Supabase credentials not ready');
@@ -212,7 +212,7 @@ export function useDashboardData(isOnline: boolean, userRole: string) {
         hourlyActivity
       };
     },
-    enabled: isOnline,
+    enabled: isOnline && isLoggedIn,
   });
 
   return {
