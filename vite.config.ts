@@ -19,11 +19,11 @@ export default defineConfig(() => {
 
         // PWA Web App Manifest — required for "Add to Home Screen"
         manifest: {
-          name: 'AuraDesk — Fenina Salon & Reflexology',
-          short_name: 'AuraDesk',
-          description: 'Sistem manajemen kasir & janji temu offline-first untuk Fenina Salon & Reflexology.',
+          name: 'Goat Barber — Barber & Haircare',
+          short_name: 'Goat Barber',
+          description: 'Sistem manajemen kasir & janji temu offline-first untuk Goat Barber.',
           theme_color: '#0089CB',
-          background_color: '#F4FAFD',
+          background_color: '#FAFAFA',
           display: 'standalone',
           orientation: 'landscape',
           start_url: '/',

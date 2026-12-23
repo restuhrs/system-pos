@@ -3,9 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var savedScheme = localStorage.getItem('color-scheme');
+        if (savedScheme === 'light' || savedScheme === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+        }
+      } catch (e) {}
+    </script>
     <!-- CSP is enforced via server headers (vercel.json / netlify.toml / nginx.conf) -->
     <!-- Do NOT add a CSP meta tag here to avoid duplicate policy conflicts -->
-    <title>AuraDesk — Fenina Salon & Reflexology</title>
+    <link rel="icon" type="image/jpeg" href="/src/assets/goat-logo.jpeg" />
+    <title>Goat Barber</title>
   </head>
   <body>
     <div id="root"></div>

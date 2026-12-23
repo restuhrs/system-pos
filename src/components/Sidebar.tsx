@@ -8,10 +8,10 @@ import {
   Plus, 
   User, 
   LogOut,
-  Sparkles,
   LayoutDashboard,
   ChevronRight
 } from 'lucide-react';
+import goatLogo from '../assets/goat-logo.jpeg';
 
 interface SidebarProps {
   currentTab: string;
@@ -50,31 +50,28 @@ export default function Sidebar({
     : 'TERAPIS';
 
   const roleColor = userRole === 'Owner/Manager'
-    ? 'bg-[#E3F5FE] text-[#006396] border border-[#B9E7FE]'
+    ? 'bg-brand-soft text-ink-accent border border-border-brand-soft'
     : userRole === 'Kasir/Front Desk'
-    ? 'bg-[#F0F9FE] text-[#0089CB] border border-[#B9E7FE]'
-    : 'bg-gray-50 text-gray-500 border border-gray-200';
+    ? 'bg-brand-soft text-ink-accent border border-border-brand-soft'
+    : 'bg-surface-dim text-ink-muted border border-border';
 
   return (
-    <aside className="hidden md:flex flex-col bg-white border-r border-[#B9E7FE] shadow-premium-sm h-screen w-[260px] fixed left-0 top-0 z-40 font-sans">
+    <aside className="hidden md:flex flex-col bg-surface border-r border-border shadow-premium-sm h-screen w-[260px] fixed left-0 top-0 z-40 font-sans">
       
       {/* ── HEADER ── */}
-      <div className="px-5 pt-6 pb-4 border-b border-[#B9E7FE]">
+      <div className="px-5 pt-6 pb-4 border-b border-border">
         <div className="flex items-center gap-2.5 mb-0.5">
           {/* Logo Icon */}
-          <div className="w-8 h-8 rounded-xl bg-[#0089CB] flex items-center justify-center shadow-[0_4px_14px_rgba(0,137,203,0.35)] flex-shrink-0">
-            <Sparkles className="w-4 h-4 text-white" />
+          <div className="w-9 h-9 rounded-xl bg-surface border border-border-brand-soft flex items-center justify-center shadow-[0_2px_10px_rgba(15,23,42,0.10)] p-0.5 overflow-hidden flex-shrink-0">
+            <img src={goatLogo} alt="Goat Barber Logo" className="w-full h-full object-contain" />
           </div>
           <div>
-            <h1 className="text-base font-extrabold text-[#006396] tracking-tight leading-none">AuraDesk</h1>
-            <p className="text-[9px] font-bold text-[#0089CB] uppercase tracking-widest leading-tight mt-0.5 opacity-80">
-              Salon &amp; Kecantikan
+            <h1 className="text-base font-extrabold text-ink-accent tracking-tight leading-none">Goat Barber</h1>
+            <p className="text-[9px] font-bold text-brand-text uppercase tracking-widest leading-tight mt-0.5">
+              Barber &amp; Haircare
             </p>
           </div>
         </div>
-        <p className="text-[9px] font-semibold text-gray-400 uppercase tracking-wider mt-2 pl-0.5">
-          Fenina Salon &amp; Reflexology
-        </p>
       </div>
 
       {/* ── CTA BUTTON ── */}
@@ -82,13 +79,13 @@ export default function Sidebar({
         {userRole !== 'Terapis' ? (
           <button 
             onClick={() => onTabChange('pos')}
-            className="w-full bg-[#0089CB] text-white hover:bg-[#006396] transition-all duration-200 rounded-full py-2.5 px-4 flex justify-center items-center gap-2 font-bold cursor-pointer text-xs shadow-[0_4px_14px_rgba(0,137,203,0.30)] hover:shadow-[0_6px_20px_rgba(0,137,203,0.40)] hover:-translate-y-0.5 active:translate-y-0 uppercase tracking-wider"
+            className="w-full bg-[#0089CB] text-white hover:bg-[#006396] transition-all duration-200 rounded-full py-2.5 px-4 flex justify-center items-center gap-2 font-bold cursor-pointer text-xs shadow-[0_4px_14px_rgba(15,23,42,0.14)] hover:shadow-[0_6px_20px_rgba(15,23,42,0.14)] hover:-translate-y-0.5 active:translate-y-0 uppercase tracking-wider"
           >
             <Plus className="w-3.5 h-3.5" />
             Pemesanan POS Cepat
           </button>
         ) : (
-          <div className="w-full bg-gray-50 text-gray-400 border border-gray-200 rounded-full py-2.5 px-4 flex justify-center items-center gap-2 font-semibold text-xs select-none opacity-70 cursor-not-allowed">
+          <div className="w-full bg-surface-dim text-ink-muted border border-border rounded-full py-2.5 px-4 flex justify-center items-center gap-2 font-semibold text-xs select-none opacity-70 cursor-not-allowed">
             <Plus className="w-3.5 h-3.5" />
             Menu POS Terkunci
           </div>
@@ -109,19 +106,19 @@ export default function Sidebar({
                 group flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-[13px] 
                 transition-all duration-200 cursor-pointer w-full text-left
                 ${isActive 
-                  ? 'bg-[#E3F5FE] text-[#006396] font-semibold shadow-[0_2px_8px_rgba(0,137,203,0.08)]' 
-                  : 'text-gray-500 hover:bg-[#F0F9FE] hover:text-[#006396]'
+                  ? 'bg-brand-soft text-ink-accent font-semibold shadow-[0_2px_8px_rgba(15,23,42,0.05)]' 
+                  : 'text-ink-muted hover:bg-surface-dim hover:text-ink-accent'
                 }
               `}
             >
               <IconComponent 
                 className={`w-[17px] h-[17px] flex-shrink-0 transition-colors ${
-                  isActive ? 'text-[#0089CB]' : 'text-gray-400 group-hover:text-[#0089CB]'
+                  isActive ? 'text-ink-accent' : 'text-ink-muted group-hover:text-brand-text'
                 }`} 
               />
               <span className="flex-1 leading-none">{item.label}</span>
               {isActive && (
-                <ChevronRight className="w-3.5 h-3.5 text-[#B9E7FE] ml-auto flex-shrink-0" />
+                <ChevronRight className="w-3.5 h-3.5 text-ink-accent/70 ml-auto flex-shrink-0" />
               )}
             </button>
           );
@@ -129,16 +126,16 @@ export default function Sidebar({
       </nav>
 
       {/* ── FOOTER / USER SECTION ── */}
-      <div className="px-4 pt-3 pb-4 border-t border-[#B9E7FE]">
+      <div className="px-4 pt-3 pb-4 border-t border-border">
         {/* User Info Card */}
-        <div className="bg-[#F0F9FE] rounded-2xl px-3 py-3 mb-3 border border-[#B9E7FE]">
+        <div className="bg-surface-dim rounded-2xl px-3 py-3 mb-3 border border-border">
           <div className="flex items-center gap-3">
             {/* Avatar */}
-            <div className="w-9 h-9 rounded-xl bg-[#0089CB] flex items-center justify-center flex-shrink-0 shadow-[0_2px_8px_rgba(0,137,203,0.25)]">
+            <div className="w-9 h-9 rounded-xl bg-[#0089CB] flex items-center justify-center flex-shrink-0 shadow-[0_2px_8px_rgba(15,23,42,0.10)]">
               <User className="w-4 h-4 text-white" />
             </div>
             <div className="min-w-0 flex-1">
-              <span className="text-xs font-bold text-[#006396] block truncate max-w-[140px] leading-tight">
+              <span className="text-xs font-bold text-ink-accent block truncate max-w-[140px] leading-tight">
                 {currentUser?.nama_lengkap || currentUser?.email || 'Pengguna'}
               </span>
               <span className={`text-[9px] font-bold uppercase tracking-wider mt-0.5 inline-block px-1.5 py-0.5 rounded-md ${roleColor}`}>
@@ -151,9 +148,9 @@ export default function Sidebar({
         {/* Logout */}
         <button 
           onClick={onLogout}
-          className="w-full text-[11px] font-semibold tracking-wide text-gray-500 flex items-center gap-2 hover:text-[#006396] px-1.5 cursor-pointer transition-colors group"
+          className="w-full text-[11px] font-semibold tracking-wide text-ink-muted flex items-center gap-2 hover:text-ink-accent px-1.5 cursor-pointer transition-colors group"
         >
-          <LogOut className="w-3.5 h-3.5 group-hover:text-[#0089CB] transition-colors" />
+          <LogOut className="w-3.5 h-3.5 group-hover:text-brand-text transition-colors" />
           Sistem Keluar
         </button>
       </div>
