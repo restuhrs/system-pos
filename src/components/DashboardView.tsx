@@ -498,7 +498,7 @@ export default function DashboardView({
       )}
 
       {/* ────────────────── 1. KPI ROW ────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
         
         {/* KPI 1: Daily Revenue */}
         <div className="bg-surface rounded-2xl p-5 border border-border shadow-[0_2px_8px_rgba(15,23,42,0.05)] flex flex-col gap-3 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(15,23,42,0.08)] transition-all duration-200">
@@ -626,12 +626,12 @@ export default function DashboardView({
               
               <div className="flex items-center gap-2 flex-wrap">
                 {trendBadge}
-                <div className="flex bg-brand-soft p-0.5 rounded-lg border border-border-brand-soft">
+                <div className="flex bg-brand-soft p-0.5 rounded-lg border border-border-brand-soft overflow-x-auto max-w-full">
                   {(['keseluruhan', 'harian', 'mingguan', 'bulanan', 'tahunan'] as const).map((scale) => (
                     <button
                       key={scale}
                       onClick={() => setTimeScale(scale)}
-                      className={`text-[9px] font-bold px-2.5 py-1 rounded-md transition-all uppercase tracking-wider cursor-pointer ${
+                      className={`text-[10px] font-bold px-3 min-h-[48px] rounded-md transition-all uppercase tracking-wider cursor-pointer whitespace-nowrap ${
                         timeScale === scale
                           ? 'bg-[#0089CB] text-white shadow-[0_2px_8px_rgba(15,23,42,0.14)]'
                           : 'text-ink-accent/85 hover:text-ink-accent hover:bg-surface/80'
@@ -900,7 +900,7 @@ export default function DashboardView({
                       setConfirmChecked(false);
                       setIsCloseShiftModalOpen(true);
                     }}
-                    className="bg-primary text-white hover:bg-opacity-90 text-[10px] font-bold uppercase tracking-wider px-3.5 py-2 rounded-xl transition-all shadow-premium-sm cursor-pointer"
+                    className="bg-primary text-white hover:bg-opacity-90 text-xs font-bold uppercase tracking-wider px-4 min-h-[48px] rounded-xl transition-all shadow-premium-sm cursor-pointer"
                   >
                     Tutup Shift
                   </button>
@@ -936,7 +936,7 @@ export default function DashboardView({
                         window.dispatchEvent(new CustomEvent('pos-queue-updated'));
                       }
                     }}
-                    className="bg-surface border border-border text-ink hover:bg-surface-dim text-[10px] font-bold uppercase tracking-wider px-3.5 py-2 rounded-xl transition-all cursor-pointer"
+                    className="bg-surface border border-border text-ink hover:bg-surface-dim text-xs font-bold uppercase tracking-wider px-3.5 min-h-[48px] rounded-xl transition-all cursor-pointer"
                   >
                     Sync Queue
                   </button>
@@ -992,7 +992,7 @@ export default function DashboardView({
         <section className="bg-surface border border-border rounded-2xl p-4 shadow-premium-sm">
           <button 
             onClick={() => setIsSystemDiagnosticsOpen(!isSystemDiagnosticsOpen)}
-            className="w-full flex justify-between items-center text-xs font-bold text-ink uppercase tracking-wider cursor-pointer"
+            className="w-full min-h-[48px] py-2 flex justify-between items-center text-xs font-bold text-ink uppercase tracking-wider cursor-pointer"
           >
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4.5 h-4.5 text-[#C5A880]" />
@@ -1078,7 +1078,7 @@ export default function DashboardView({
                 <Lock className="w-4 h-4 text-brand-text" />
                 Konfirmasi Tutup Shift
               </h3>
-              <button onClick={() => setIsCloseShiftModalOpen(false)} className="text-ink-muted hover:text-ink-body font-bold cursor-pointer">
+              <button onClick={() => setIsCloseShiftModalOpen(false)} className="text-ink-muted hover:text-ink-body font-bold min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full hover:bg-surface-dim cursor-pointer">
                 ✕
               </button>
             </div>
@@ -1112,7 +1112,7 @@ export default function DashboardView({
                     type="number"
                     value={actualCashInput}
                     onChange={(e) => setActualCashInput(e.target.value)}
-                    className="w-full bg-surface-dim border border-border rounded-xl pl-9 pr-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-[#0089CB] font-mono text-ink"
+                    className="w-full min-h-[48px] bg-surface-dim border border-border rounded-xl pl-9 pr-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-[#0089CB] font-mono text-ink"
                     placeholder="Masukkan jumlah fisik kas laci..."
                   />
                 </div>
@@ -1151,14 +1151,14 @@ export default function DashboardView({
             <div className="mt-6 flex gap-3">
               <button
                 onClick={() => setIsCloseShiftModalOpen(false)}
-                className="flex-1 bg-surface border border-border text-ink-muted hover:bg-surface-dim/50 text-xs font-bold uppercase tracking-wider py-3 rounded-xl transition-all cursor-pointer text-center"
+                className="flex-1 min-h-[48px] bg-surface border border-border text-ink-muted hover:bg-surface-dim/50 text-xs font-bold uppercase tracking-wider py-3 rounded-xl transition-all cursor-pointer text-center"
               >
                 Batalkan
               </button>
               <button
                 onClick={handleConfirmCloseShift}
                 disabled={!confirmChecked || actualCashInput.trim() === ''}
-                className={`flex-1 text-xs font-bold uppercase tracking-wider py-3 rounded-xl transition-all text-center flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`flex-1 min-h-[48px] text-xs font-bold uppercase tracking-wider py-3 rounded-xl transition-all text-center flex items-center justify-center gap-1.5 cursor-pointer ${
                   confirmChecked && actualCashInput.trim() !== ''
                     ? 'bg-primary text-white hover:bg-opacity-95 shadow-premium-sm'
                     : 'bg-surface-dim border border-border text-zinc-300 cursor-not-allowed'

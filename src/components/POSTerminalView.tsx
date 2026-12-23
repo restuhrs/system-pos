@@ -57,7 +57,7 @@ export default function POSTerminalView({
   currentUser,
   isAuthReady,
   offlineQueue = [],
-  isMobile = false,
+  isMobile: _isMobile = false,
 }: POSTerminalViewProps) {
   const cleanCashierId = (currentUser?.id && currentUser.id !== 'undefined' && currentUser.id !== 'null' && currentUser.id.trim() !== '')
     ? currentUser.id
@@ -740,8 +740,8 @@ export default function POSTerminalView({
   // Shift Gatekeeper
   if (!activeShift) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-6 h-full max-w-[1280px] mx-auto w-full font-sans bg-background">
-        <div className="max-w-md w-full bg-surface p-8 rounded-3xl shadow-[0_16px_48px_rgba(15,23,42,0.08)] border border-border text-center space-y-6">
+      <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-4 sm:p-6 overflow-y-auto max-w-[1280px] mx-auto w-full font-sans bg-background">
+        <div className="max-w-md w-full bg-surface p-6 sm:p-8 rounded-3xl shadow-[0_16px_48px_rgba(15,23,42,0.08)] border border-border text-center space-y-5 my-auto">
           <div className="w-16 h-16 bg-[#0089CB] rounded-2xl flex items-center justify-center mx-auto text-white mb-2 shadow-[0_8px_24px_rgba(15,23,42,0.14)]">
             <Banknote className="w-7 h-7" />
           </div>
@@ -763,7 +763,7 @@ export default function POSTerminalView({
               value={operatorNameInput}
               onChange={(e) => setOperatorNameInput(e.target.value)}
               placeholder="Masukkan nama operator..."
-              className={`w-full bg-surface-dim border rounded-xl py-3.5 px-4 text-xs font-semibold text-ink focus:outline-none focus:border-[#0089CB] focus:ring-2 focus:ring-[rgba(0,137,203,0.12)] transition-all ${
+              className={`w-full min-h-[48px] bg-surface-dim border rounded-xl py-3.5 px-4 text-xs font-semibold text-ink focus:outline-none focus:border-[#0089CB] focus:ring-2 focus:ring-[rgba(0,137,203,0.12)] transition-all ${
                 operatorNameInput.length > 0 && !isOperatorNameValid
                   ? 'border-red-400'
                   : 'border-border'
@@ -787,7 +787,7 @@ export default function POSTerminalView({
                 value={startingCashInput}
                 onChange={(e) => setStartingCashInput(e.target.value)}
                 placeholder="0"
-                className="w-full bg-surface-dim border border-border rounded-xl py-3.5 pl-10 pr-4 text-xs font-mono text-ink focus:outline-none focus:border-[#0089CB] focus:ring-2 focus:ring-[rgba(0,137,203,0.12)] transition-all"
+                className="w-full min-h-[48px] bg-surface-dim border border-border rounded-xl py-3.5 pl-10 pr-4 text-xs font-mono text-ink focus:outline-none focus:border-[#0089CB] focus:ring-2 focus:ring-[rgba(0,137,203,0.12)] transition-all"
               />
             </div>
           </div>
@@ -796,7 +796,7 @@ export default function POSTerminalView({
             onClick={handleOpenShift}
             disabled={!isOpenShiftReady}
             id="open-shift-btn"
-            className="w-full bg-[#0089CB] text-white font-bold uppercase tracking-wider text-xs py-3.5 rounded-full hover:bg-[#006396] shadow-[0_4px_20px_rgba(15,23,42,0.14)] hover:shadow-[0_6px_28px_rgba(15,23,42,0.14)] hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none disabled:hover:translate-y-0 cursor-pointer"
+            className="w-full min-h-[48px] bg-[#0089CB] text-white font-bold uppercase tracking-wider text-xs py-3.5 rounded-full hover:bg-[#006396] shadow-[0_4px_20px_rgba(15,23,42,0.14)] hover:shadow-[0_6px_28px_rgba(15,23,42,0.14)] hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none disabled:hover:translate-y-0 cursor-pointer"
           >
             Buka Shift &amp; Jualan
           </button>
@@ -812,7 +812,7 @@ export default function POSTerminalView({
   }
 
   return (
-    <div className="flex-1 flex flex-col lg:flex-row gap-6 h-full max-w-[1280px] mx-auto w-full overflow-hidden bg-background font-sans relative" id="pos-terminal-view">
+    <div className="flex-1 min-h-0 flex flex-col min-[600px]:flex-row gap-3 sm:gap-4 lg:gap-6 max-w-[1280px] mx-auto w-full overflow-hidden bg-background font-sans relative" id="pos-terminal-view">
       
       {/* Print stylesheet */}
       <style dangerouslySetInnerHTML={{
@@ -868,7 +868,7 @@ export default function POSTerminalView({
       />
 
       {/* LEFT COLUMN: Product / Service Catalog */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 min-w-0 min-h-0 overflow-y-auto pr-1 pb-20 min-[600px]:pb-2">
         <ProductCatalog
           filteredTreatments={filteredTreatments}
           cart={cart}
@@ -879,96 +879,95 @@ export default function POSTerminalView({
         />
       </div>
 
-      {/* RIGHT COLUMN: Cart Panel (Statis di desktop, Bottom Sheet di mobile) */}
-      {!isMobile ? (
-        <div className="w-[380px] lg:w-[420px] flex-shrink-0">
-          <CartPanel
-            cart={cart}
-            removeFromCart={removeFromCart}
-            subtotal={subtotal}
-            discountAmount={discountAmount}
-            activeDiscount={activeDiscount}
-            grandTotal={grandTotal}
-            activeCustomer={activeCustomer}
-            selectedCustomerId={selectedCustomerId}
-            setSelectedCustomerId={setSelectedCustomerId}
-            customers={customers}
-            CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
-            isCheckoutDisabled={isCheckoutDisabled}
-            hasPendingClose={hasPendingClose}
-            requiresOfflineVerification={requiresOfflineVerification}
-            offlineVerificationMode={offlineVerificationMode}
-            setOfflineVerificationMode={setOfflineVerificationMode}
-            senderName={senderName}
-            setSenderName={setSenderName}
-            compressedImageMeta={compressedImageMeta}
-            isCompressing={isCompressing}
-            triggerFileSelect={triggerFileSelect}
-            handleCheckout={handleCheckout}
-            paymentMethod={paymentMethod}
-            setPaymentMethod={setPaymentMethod}
-            isOnline={isOnline}
-          />
-        </div>
-      ) : (
-        isMobileCartOpen && (
-          <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 backdrop-blur-xs animate-fade-in">
-            <div className="absolute inset-0" onClick={() => setIsMobileCartOpen(false)} />
-            <div className="relative bg-surface rounded-t-3xl shadow-2xl flex flex-col h-[85vh] z-50">
-              <div className="px-6 py-4 border-b border-border flex justify-between items-center flex-shrink-0 bg-surface-dim rounded-t-3xl">
-                <div>
-                  <h3 className="text-sm font-bold text-ink uppercase tracking-wider">Keranjang Belanja</h3>
-                  <span className="text-[10px] text-ink-muted">Total: {cart.length} item layanan</span>
-                </div>
-                <button 
-                  onClick={() => setIsMobileCartOpen(false)} 
-                  className="text-ink-muted hover:text-ink font-bold p-1 bg-surface border border-border rounded-full w-8 h-8 flex items-center justify-center shadow-sm cursor-pointer"
-                >
-                  ✕
-                </button>
+      {/* RIGHT COLUMN: Cart Panel (Tetap stay di samping katalog pada tablet & desktop) */}
+      <div className="hidden min-[600px]:flex min-[600px]:flex-col w-[280px] md:w-[320px] lg:w-[340px] xl:w-[400px] flex-shrink-0 h-full min-h-0">
+        <CartPanel
+          cart={cart}
+          removeFromCart={removeFromCart}
+          subtotal={subtotal}
+          discountAmount={discountAmount}
+          activeDiscount={activeDiscount}
+          grandTotal={grandTotal}
+          activeCustomer={activeCustomer}
+          selectedCustomerId={selectedCustomerId}
+          setSelectedCustomerId={setSelectedCustomerId}
+          customers={customers}
+          CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
+          isCheckoutDisabled={isCheckoutDisabled}
+          hasPendingClose={hasPendingClose}
+          requiresOfflineVerification={requiresOfflineVerification}
+          offlineVerificationMode={offlineVerificationMode}
+          setOfflineVerificationMode={setOfflineVerificationMode}
+          senderName={senderName}
+          setSenderName={setSenderName}
+          compressedImageMeta={compressedImageMeta}
+          isCompressing={isCompressing}
+          triggerFileSelect={triggerFileSelect}
+          handleCheckout={handleCheckout}
+          paymentMethod={paymentMethod}
+          setPaymentMethod={setPaymentMethod}
+          isOnline={isOnline}
+        />
+      </div>
+
+      {/* Mobile (< 600px) Cart Bottom Sheet Drawer */}
+      {isMobileCartOpen && (
+        <div className="min-[600px]:hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/40 backdrop-blur-xs animate-fade-in">
+          <div className="absolute inset-0" onClick={() => setIsMobileCartOpen(false)} />
+          <div className="relative bg-surface rounded-t-3xl shadow-2xl flex flex-col h-[85dvh] z-50 w-full">
+            <div className="px-6 py-4 border-b border-border flex justify-between items-center flex-shrink-0 bg-surface-dim rounded-t-3xl">
+              <div>
+                <h3 className="text-sm font-bold text-ink uppercase tracking-wider">Keranjang Belanja</h3>
+                <span className="text-[10px] text-ink-muted">Total: {cart.length} item layanan</span>
               </div>
-              <div className="flex-1 overflow-y-auto p-4 pb-20">
-                <CartPanel
-                  cart={cart}
-                  removeFromCart={removeFromCart}
-                  subtotal={subtotal}
-                  discountAmount={discountAmount}
-                  activeDiscount={activeDiscount}
-                  grandTotal={grandTotal}
-                  activeCustomer={activeCustomer}
-                  selectedCustomerId={selectedCustomerId}
-                  setSelectedCustomerId={setSelectedCustomerId}
-                  customers={customers}
-                  CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
-                  isCheckoutDisabled={isCheckoutDisabled}
-                  hasPendingClose={hasPendingClose}
-                  requiresOfflineVerification={requiresOfflineVerification}
-                  offlineVerificationMode={offlineVerificationMode}
-                  setOfflineVerificationMode={setOfflineVerificationMode}
-                  senderName={senderName}
-                  setSenderName={setSenderName}
-                  compressedImageMeta={compressedImageMeta}
-                  isCompressing={isCompressing}
-                  triggerFileSelect={triggerFileSelect}
-                  handleCheckout={async () => {
-                    await handleCheckout();
-                    setIsMobileCartOpen(false);
-                  }}
-                  paymentMethod={paymentMethod}
-                  setPaymentMethod={setPaymentMethod}
-                  isOnline={isOnline}
-                />
-              </div>
+              <button 
+                onClick={() => setIsMobileCartOpen(false)} 
+                className="min-w-[48px] min-h-[48px] text-ink-muted hover:text-ink font-bold bg-surface border border-border rounded-full flex items-center justify-center shadow-sm cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="flex-1 min-h-0 overflow-hidden p-4">
+              <CartPanel
+                cart={cart}
+                removeFromCart={removeFromCart}
+                subtotal={subtotal}
+                discountAmount={discountAmount}
+                activeDiscount={activeDiscount}
+                grandTotal={grandTotal}
+                activeCustomer={activeCustomer}
+                selectedCustomerId={selectedCustomerId}
+                setSelectedCustomerId={setSelectedCustomerId}
+                customers={customers}
+                CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
+                isCheckoutDisabled={isCheckoutDisabled}
+                hasPendingClose={hasPendingClose}
+                requiresOfflineVerification={requiresOfflineVerification}
+                offlineVerificationMode={offlineVerificationMode}
+                setOfflineVerificationMode={setOfflineVerificationMode}
+                senderName={senderName}
+                setSenderName={setSenderName}
+                compressedImageMeta={compressedImageMeta}
+                isCompressing={isCompressing}
+                triggerFileSelect={triggerFileSelect}
+                handleCheckout={async () => {
+                  await handleCheckout();
+                  setIsMobileCartOpen(false);
+                }}
+                paymentMethod={paymentMethod}
+                setPaymentMethod={setPaymentMethod}
+                isOnline={isOnline}
+              />
             </div>
           </div>
-        )
+        </div>
       )}
 
-      {/* Floating Action Button (FAB) Keranjang di Mobile */}
-      {isMobile && cart.length > 0 && !isMobileCartOpen && (
+      {/* Floating Action Button (FAB) Keranjang di Mobile (< 600px) */}
+      {cart.length > 0 && !isMobileCartOpen && (
         <button 
           onClick={() => setIsMobileCartOpen(true)}
-          className="fixed bottom-20 right-5 z-40 bg-gradient-to-r from-[#0089CB] to-[#006396] text-white font-extrabold py-3.5 px-6 rounded-full flex items-center gap-2 shadow-2xl hover:scale-105 active:scale-95 transition-all text-xs uppercase tracking-wider cursor-pointer"
+          className="min-[600px]:hidden fixed bottom-20 right-4 z-40 min-h-[48px] bg-gradient-to-r from-[#0089CB] to-[#006396] text-white font-extrabold py-3.5 px-6 rounded-full flex items-center gap-2 shadow-2xl hover:scale-105 active:scale-95 transition-all text-xs uppercase tracking-wider cursor-pointer"
         >
           <span className="relative flex h-2 w-2">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-surface opacity-75"></span>
@@ -1039,7 +1038,7 @@ export default function POSTerminalView({
                   value={actualCashInput}
                   onChange={(e) => setActualCashInput(e.target.value)}
                   placeholder="0"
-                  className="w-full bg-surface-dim border border-border rounded-xl py-3.5 pl-10 pr-4 text-xs font-mono text-ink focus:outline-none focus:border-[#0089CB] transition-all"
+                  className="w-full min-h-[48px] bg-surface-dim border border-border rounded-xl py-3.5 pl-10 pr-4 text-xs font-mono text-ink focus:outline-none focus:border-[#0089CB] transition-all"
                 />
               </div>
             </div>
@@ -1047,14 +1046,14 @@ export default function POSTerminalView({
             <div className="flex gap-3 font-sans">
               <button
                 onClick={() => setIsCloseShiftModalOpen(false)}
-                className="flex-1 bg-surface border border-border text-ink font-bold uppercase tracking-wider text-[10px] py-2.5 rounded-xl hover:bg-surface-dim/50 transition-colors cursor-pointer"
+                className="flex-1 min-h-[48px] bg-surface border border-border text-ink font-bold uppercase tracking-wider text-[10px] py-2.5 rounded-xl hover:bg-surface-dim/50 transition-colors cursor-pointer"
               >
                 Batal
               </button>
               <button
                 onClick={handleCloseShift}
                 disabled={!actualCashInput}
-                className="flex-1 bg-[#C85C5C] text-white font-bold uppercase tracking-wider text-[10px] py-2.5 rounded-xl hover:bg-red-700 shadow-premium-sm transition-all disabled:opacity-50 cursor-pointer"
+                className="flex-1 min-h-[48px] bg-[#C85C5C] text-white font-bold uppercase tracking-wider text-[10px] py-2.5 rounded-xl hover:bg-red-700 shadow-premium-sm transition-all disabled:opacity-50 cursor-pointer"
               >
                 Tutup Shift
               </button>

@@ -132,7 +132,7 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
         {userRole !== 'Terapis' ? (
           <button 
             onClick={handleOpenDrawer}
-            className="flex items-center gap-1.5 px-4 py-2 bg-[#0089CB] text-white hover:bg-[#0C3B54] hover:shadow-premium-md transition-all font-bold rounded-xl shadow-premium-sm text-xs cursor-pointer h-9"
+            className="flex items-center gap-1.5 px-4 min-h-[48px] bg-[#0089CB] text-white hover:bg-[#0C3B54] hover:shadow-premium-md transition-all font-bold rounded-xl shadow-premium-sm text-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Add New Service
@@ -151,7 +151,7 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
             <button
               key={cat}
               onClick={() => setActiveCategory(cat)}
-              className={`font-bold text-xs pb-3.5 px-2 whitespace-nowrap transition-all border-b-2 cursor-pointer ${
+              className={`font-bold text-xs min-h-[48px] flex items-center px-2 whitespace-nowrap transition-all border-b-2 cursor-pointer ${
                 activeCategory === cat ? 'text-brand-text border-[#0089CB]' 
                   : 'text-ink-muted border-transparent hover:text-brand-text'
               }`}
@@ -168,13 +168,13 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
             placeholder="Cari layanan..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-surface border border-border rounded-xl py-2 pl-9 pr-4 text-xs font-semibold focus:outline-none focus:border-[#0089CB] text-ink placeholder:text-ink-muted/50"
+            className="w-full min-h-[48px] bg-surface border border-border rounded-xl py-2 pl-9 pr-4 text-xs font-semibold focus:outline-none focus:border-[#0089CB] text-ink placeholder:text-ink-muted/50"
           />
         </div>
       </div>
 
       {/* Grid of Treatment Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
         {filteredTreatments.map((treatment) => (
           <div 
             key={treatment.id} 
@@ -193,13 +193,13 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
                 </span>
 
                 {userRole !== 'Terapis' && (
-                  <div className="flex gap-1 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="flex gap-1 lg:opacity-0 lg:group-hover:opacity-100 opacity-100 transition-opacity">
                     <button 
                       onClick={() => onDeleteTreatment(treatment.id)}
-                      className="p-1.5 text-rose-500 hover:text-white rounded-lg hover:bg-rose-500 cursor-pointer transition-colors"
+                      className="min-w-[48px] min-h-[48px] flex items-center justify-center text-rose-500 hover:text-white rounded-xl hover:bg-rose-500 cursor-pointer transition-colors"
                       title="Delete Treatment"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 )}
@@ -246,7 +246,7 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
               </h2>
               <button 
                 onClick={() => setIsDrawerOpen(false)}
-                className="text-ink-muted hover:text-ink transition-colors p-1.5 rounded-full hover:bg-surface-dim cursor-pointer"
+                className="text-ink-muted hover:text-ink transition-colors min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full hover:bg-surface-dim cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -360,14 +360,14 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
                 <button 
                   type="button"
                   onClick={() => setIsDrawerOpen(false)}
-                  className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-ink-muted border border-border hover:bg-surface-hover transition-colors"
+                  className="px-5 min-h-[48px] rounded-xl font-bold uppercase tracking-wider text-xs text-ink-muted border border-border hover:bg-surface-hover transition-colors cursor-pointer"
                 >
                   Batal
                 </button>
                 <button 
                   type="submit"
                   disabled={isPriceInvalid || isSaving}
-                  className={`px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-white transition-all cursor-pointer ${
+                  className={`px-5 min-h-[48px] rounded-xl font-bold uppercase tracking-wider text-xs text-white transition-all cursor-pointer ${
                     isPriceInvalid || isSaving
                       ? 'bg-surface-hover text-ink-muted border border-border cursor-not-allowed opacity-60 shadow-none' 
                       : 'bg-[#0089CB] hover:bg-[#0C3B54] shadow-premium-sm hover:shadow-premium-md'

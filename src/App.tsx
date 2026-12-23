@@ -123,12 +123,12 @@ export default function App() {
   const queryClient = useQueryClient();
   const [currentTab, setCurrentTab] = useState('pos');
   const [discounts, setDiscounts] = useState<Discount[]>([]);
-  const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
+  const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 1024 : false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     const handleResize = () => {
-      setIsMobile(window.innerWidth < 768);
+      setIsMobile(window.innerWidth < 1024);
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
@@ -1295,7 +1295,7 @@ export default function App() {
   }
 
   return (
-    <div className="bg-background text-on-background font-sans antialiased overflow-hidden flex h-screen leading-relaxed">
+    <div className="bg-background text-on-background font-sans antialiased overflow-hidden flex h-dvh leading-relaxed">
       
       {/* SideNavBar Menu */}
       <Sidebar 
@@ -1307,10 +1307,10 @@ export default function App() {
       />
 
       {/* Main Content Workspace viewport */}
-      <main className={`${isMobile ? 'ml-0 pb-20' : 'ml-[260px]'} flex-1 flex flex-col h-screen bg-background relative z-0`}>
+      <main className={`${isMobile ? 'ml-0 pb-20' : 'lg:ml-[228px] xl:ml-[260px]'} flex-1 flex flex-col h-dvh bg-background relative z-0 overflow-hidden`}>
         
         {hardFailure && (
-          <div className="bg-rose-700 text-white font-semibold text-xs px-10 py-3 flex items-center justify-between shadow-md select-none z-20">
+          <div className="bg-rose-700 text-white font-semibold text-xs px-4 lg:px-10 py-3 flex flex-wrap items-center justify-between gap-2 shadow-md select-none z-20">
             <div className="flex items-center gap-3">
               <AlertCircle className="w-4 h-4 text-white flex-shrink-0 animate-bounce" />
               <span>
@@ -1319,7 +1319,7 @@ export default function App() {
             </div>
             <button
               onClick={() => setHardFailure(null)}
-              className="bg-white text-rose-800 px-3 py-1 rounded text-[10px] font-bold shadow hover:bg-rose-50 uppercase tracking-widest cursor-pointer"
+              className="bg-white text-rose-800 px-4 min-h-[48px] rounded-xl text-[10px] font-bold shadow hover:bg-rose-50 uppercase tracking-widest cursor-pointer"
             >
               Dismiss
             </button>
@@ -1327,7 +1327,7 @@ export default function App() {
         )}
 
         {softAlert && (
-          <div className="bg-amber-600 text-white font-semibold text-xs px-10 py-3 flex items-center justify-between shadow-md select-none z-20">
+          <div className="bg-amber-600 text-white font-semibold text-xs px-4 lg:px-10 py-3 flex flex-wrap items-center justify-between gap-2 shadow-md select-none z-20">
             <div className="flex items-center gap-3">
               <AlertCircle className="w-4 h-4 text-white flex-shrink-0" />
               <span>
@@ -1336,7 +1336,7 @@ export default function App() {
             </div>
             <button
               onClick={() => setSoftAlert(null)}
-              className="bg-white text-amber-800 px-3 py-1 rounded text-[10px] font-bold shadow hover:bg-amber-50 uppercase tracking-widest cursor-pointer"
+              className="bg-white text-amber-800 px-4 min-h-[48px] rounded-xl text-[10px] font-bold shadow hover:bg-amber-50 uppercase tracking-widest cursor-pointer"
             >
               Dismiss
             </button>
@@ -1344,7 +1344,7 @@ export default function App() {
         )}
 
         {syncEngineState?.frozen && (
-          <div className="bg-rose-900 text-white font-semibold text-xs px-10 py-3 flex items-center justify-between shadow-md select-none z-20">
+          <div className="bg-rose-900 text-white font-semibold text-xs px-4 lg:px-10 py-3 flex flex-wrap items-center justify-between gap-2 shadow-md select-none z-20">
             <div className="flex items-center gap-3">
               <Lock className="w-4 h-4 text-white flex-shrink-0" />
               <span>
@@ -1362,7 +1362,7 @@ export default function App() {
                     alert(err.message);
                   }
                 }}
-                className="bg-white text-rose-955 px-3 py-1 rounded text-[10px] font-bold shadow hover:bg-rose-50 uppercase tracking-widest cursor-pointer"
+                className="bg-white text-rose-955 px-4 min-h-[48px] rounded-xl text-[10px] font-bold shadow hover:bg-rose-50 uppercase tracking-widest cursor-pointer"
               >
                 Resume Engine
               </button>
@@ -1373,14 +1373,14 @@ export default function App() {
         )}
 
         {quarantinedCount > 0 && (
-          <div className="bg-red-600 text-white font-semibold text-xs px-10 py-3 flex items-center justify-between shadow-md select-none anim-pulse z-20">
+          <div className="bg-red-600 text-white font-semibold text-xs px-4 lg:px-10 py-3 flex flex-wrap items-center justify-between gap-2 shadow-md select-none anim-pulse z-20">
             <div className="flex items-center gap-3">
               <AlertCircle className="w-4 h-4 text-white flex-shrink-0 animate-bounce" />
               <span>⚠ PERINGATAN: Terdapat {quarantinedCount} transaksi terisolasi (Quarantine) yang gagal disinkronkan ke server. Hubungi Tim IT segera!</span>
             </div>
             <button
               onClick={() => setCurrentTab('settings')}
-              className="bg-white text-red-700 px-3 py-1 rounded text-[10px] font-bold shadow hover:bg-red-50 uppercase tracking-widest cursor-pointer"
+              className="bg-white text-red-700 px-4 min-h-[48px] rounded-xl text-[10px] font-bold shadow hover:bg-red-50 uppercase tracking-widest cursor-pointer"
             >
               Buka Pengaturan IT
             </button>
@@ -1388,32 +1388,33 @@ export default function App() {
         )}
 
         {/* Unified Elegant TopNavBar Header */}
-        <header className="bg-surface border-b border-border flex justify-between items-center px-4 md:px-10 h-16 w-full flex-shrink-0 z-10 transition-all shadow-sm">
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-bold uppercase tracking-widest text-brand-text select-none font-mono">Goat Barber</span>
-            <div className="h-4 w-[1px] bg-border" />
-            <span className="text-xs font-semibold text-outline uppercase tracking-wider font-mono">Console View</span>
+        <header className="bg-surface border-b border-border flex justify-between items-center px-4 lg:px-8 h-16 w-full flex-shrink-0 z-10 transition-all shadow-sm gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <span className="text-xs font-bold uppercase tracking-widest text-brand-text select-none font-mono truncate">Goat Barber</span>
+            <div className="hidden sm:block h-4 w-[1px] bg-border" />
+            <span className="hidden sm:inline text-xs font-semibold text-outline uppercase tracking-wider font-mono">Console View</span>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-3 lg:gap-4 flex-shrink-0">
             
             {/* Interactive Network status Simulation tool removed */}
 
             {/* Dynamic Status Display alert */}
             {isOnline ? (
-              <div className="bg-success-soft text-success-ink font-bold text-[11px] px-3.5 py-1.5 rounded-full flex items-center gap-1.5 border border-success-border select-none anim-fade-in font-mono">
-                <CheckCircle className="w-3.5 h-3.5" />
-                <span>Supabase Connected</span>
+              <div className="bg-success-soft text-success-ink font-bold text-[11px] px-2.5 sm:px-3.5 py-1.5 rounded-full flex items-center gap-1.5 border border-success-border select-none anim-fade-in font-mono">
+                <CheckCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                <span className="hidden sm:inline">Supabase Connected</span>
+                <span className="sm:hidden">Online</span>
               </div>
             ) : (
-              <div className="bg-danger-soft text-danger-ink font-semibold text-[11px] px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm border border-danger-border select-none anim-pulse font-mono">
-                <CloudOff className="w-3.5 h-3.5" />
-                <span>{pendingSyncCount} Antrean Offline (IndexedDB)</span>
+              <div className="bg-danger-soft text-danger-ink font-semibold text-[11px] px-2.5 sm:px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm border border-danger-border select-none anim-pulse font-mono">
+                <CloudOff className="w-3.5 h-3.5 flex-shrink-0" />
+                <span>{pendingSyncCount} <span className="hidden sm:inline">Antrean Offline (IndexedDB)</span></span>
               </div>
             )}
 
             {/* User Session Badge — menampilkan nama & role dari Supabase Auth JWT */}
-            <div className="flex items-center gap-2 bg-surface-container px-3 py-1.5 rounded-lg border border-border/60">
+            <div className="hidden sm:flex items-center gap-2 bg-surface-container px-3 py-1.5 rounded-lg border border-border/60">
               <User className="w-3.5 h-3.5 text-brand-text flex-shrink-0" />
               <div className="flex flex-col leading-none">
                 <span className="text-[11px] font-bold text-ink truncate max-w-[120px]">
@@ -1425,24 +1426,24 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 border-l border-outline-variant/60 pl-4">
+            <div className="flex items-center gap-1.5 border-l border-outline-variant/60 pl-2 sm:pl-4">
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="text-on-surface-variant hover:text-brand-text transition-colors hover:bg-surface-container-high p-2 rounded-full cursor-pointer"
+                className="text-on-surface-variant hover:text-brand-text transition-colors hover:bg-surface-container-high min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full cursor-pointer"
                 title={isDark ? 'Ubah ke tema terang' : 'Ubah ke tema gelap'}
                 aria-label={isDark ? 'Ubah ke tema terang' : 'Ubah ke tema gelap'}
               >
-                {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
               </button>
               <button 
                 onClick={() => setNotificationsCount(0)}
-                className="text-on-surface-variant hover:text-brand-text transition-colors hover:bg-surface-container-high p-2 rounded-full relative cursor-pointer"
+                className="text-on-surface-variant hover:text-brand-text transition-colors hover:bg-surface-container-high min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full relative cursor-pointer"
                 title="Notifications Log"
               >
-                <Bell className="w-4 h-4" />
+                <Bell className="w-5 h-5" />
                 {notificationsCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-primary rounded-full" />
+                  <span className="absolute top-2.5 right-2.5 w-2 h-2 bg-primary rounded-full" />
                 )}
               </button>
             </div>
@@ -1450,7 +1451,11 @@ export default function App() {
         </header>
 
         {/* Dynamic Inner Tab Viewport Router block */}
-        <div className="flex-grow p-8 overflow-y-auto max-w-[1280px] mx-auto w-full pb-16">
+        <div className={`flex-grow min-h-0 max-w-[1280px] mx-auto w-full ${
+          currentTab === 'pos' && userRole !== 'Terapis'
+            ? 'flex flex-col p-3 sm:p-5 lg:p-8 overflow-hidden'
+            : 'p-3 sm:p-5 lg:p-8 overflow-y-auto pb-24 lg:pb-12'
+        }`}>
           
           {/* Notifications Panel overlay when new messages arrive */}
           {notificationsCount > 0 && (
@@ -1460,7 +1465,7 @@ export default function App() {
                   <Bell className="w-3.5 h-3.5" />
                   Notifikasi Sistem Terkini
                 </span>
-                <button onClick={() => setNotificationsCount(0)} className="text-[10px] text-outline hover:underline font-bold">
+                <button onClick={() => setNotificationsCount(0)} className="text-[10px] text-outline hover:underline font-bold min-h-[48px] px-3 cursor-pointer">
                   Sembunyikan
                 </button>
               </div>
@@ -1710,7 +1715,7 @@ export default function App() {
                     </div>
                     <button 
                       onClick={installApp}
-                      className="bg-[#0089CB] text-white hover:bg-[#006396] font-bold text-xs px-5 py-3 rounded-xl transition-all shadow-[0_4px_14px_rgba(15,23,42,0.10)] hover:shadow-[0_6px_20px_rgba(15,23,42,0.14)] flex items-center gap-2 cursor-pointer flex-shrink-0 self-stretch sm:self-auto justify-center"
+                      className="bg-[#0089CB] text-white hover:bg-[#006396] font-bold text-xs px-5 min-h-[48px] py-3 rounded-xl transition-all shadow-[0_4px_14px_rgba(15,23,42,0.10)] hover:shadow-[0_6px_20px_rgba(15,23,42,0.14)] flex items-center gap-2 cursor-pointer flex-shrink-0 self-stretch sm:self-auto justify-center"
                     >
                       <Download className="w-4 h-4" />
                       Pasang Aplikasi
@@ -1787,7 +1792,7 @@ export default function App() {
           <div className="relative bg-surface border border-border max-w-lg w-full rounded-2xl p-6 shadow-2xl overflow-hidden anim-zoom-in">
             <div className="flex justify-between items-center pb-3 border-b border-border/60">
               <h3 className="text-sm font-semibold text-ink uppercase tracking-wider font-display">Bukti Pembayaran Terverifikasi</h3>
-              <button onClick={() => setIsReceiptModalOpen(false)} className="text-ink-muted hover:text-ink-body font-bold">
+              <button onClick={() => setIsReceiptModalOpen(false)} className="text-ink-muted hover:text-ink-body font-bold min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full hover:bg-surface-dim cursor-pointer">
                 ✕
               </button>
             </div>
@@ -1798,7 +1803,7 @@ export default function App() {
               <span>🔒 Signed URL Aktif (Kedaluwarsa 30 Menit)</span>
               <button
                 onClick={() => setIsReceiptModalOpen(false)}
-                className="bg-[#0089CB] text-white font-bold px-4 py-2 rounded-lg text-xs hover:opacity-90 cursor-pointer"
+                className="bg-[#0089CB] text-white font-bold px-4 min-h-[48px] rounded-xl text-xs hover:opacity-90 cursor-pointer"
               >
                 Tutup Viewer
               </button>
@@ -1807,34 +1812,34 @@ export default function App() {
         </div>
       )}
       {isMobile && (
-        <div className="fixed bottom-0 left-0 right-0 h-16 bg-surface border-t border-border flex justify-around items-center z-40 shadow-lg px-2">
+        <div className="fixed bottom-0 left-0 right-0 min-h-[68px] pb-[env(safe-area-inset-bottom)] bg-surface border-t border-border flex justify-around items-center z-40 shadow-lg px-2">
           <button 
             onClick={() => { setCurrentTab('pos'); setIsMobileMenuOpen(false); }}
-            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'pos' && !isMobileMenuOpen ? 'text-ink-accent font-bold' : 'text-ink-muted'}`}
+            className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1.5 cursor-pointer ${currentTab === 'pos' && !isMobileMenuOpen ? 'text-ink-accent font-bold' : 'text-ink-muted'}`}
           >
             <ShoppingBag className="w-5 h-5" />
-            <span className="text-[10px] mt-0.5">Terminal POS</span>
+            <span className="text-[11px] mt-0.5">Terminal POS</span>
           </button>
           <button 
             onClick={() => { setCurrentTab('appointments'); setIsMobileMenuOpen(false); }}
-            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'appointments' && !isMobileMenuOpen ? 'text-ink-accent font-bold' : 'text-ink-muted'}`}
+            className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1.5 cursor-pointer ${currentTab === 'appointments' && !isMobileMenuOpen ? 'text-ink-accent font-bold' : 'text-ink-muted'}`}
           >
             <Calendar className="w-5 h-5" />
-            <span className="text-[10px] mt-0.5">Janji Temu</span>
+            <span className="text-[11px] mt-0.5">Janji Temu</span>
           </button>
           <button 
             onClick={() => { setCurrentTab('customers'); setIsMobileMenuOpen(false); }}
-            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'customers' && !isMobileMenuOpen ? 'text-ink-accent font-bold' : 'text-ink-muted'}`}
+            className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1.5 cursor-pointer ${currentTab === 'customers' && !isMobileMenuOpen ? 'text-ink-accent font-bold' : 'text-ink-muted'}`}
           >
             <Users className="w-5 h-5" />
-            <span className="text-[10px] mt-0.5">Pelanggan</span>
+            <span className="text-[11px] mt-0.5">Pelanggan</span>
           </button>
           <button 
             onClick={() => setIsMobileMenuOpen(true)}
-            className={`flex flex-col items-center justify-center flex-1 py-1 ${isMobileMenuOpen ? 'text-ink-accent font-bold' : 'text-ink-muted'}`}
+            className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1.5 cursor-pointer ${isMobileMenuOpen ? 'text-ink-accent font-bold' : 'text-ink-muted'}`}
           >
             <Menu className="w-5 h-5" />
-            <span className="text-[10px] mt-0.5">Lainnya</span>
+            <span className="text-[11px] mt-0.5">Lainnya</span>
           </button>
         </div>
       )}
@@ -1843,19 +1848,19 @@ export default function App() {
       {isMobile && isMobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 backdrop-blur-xs">
           <div className="absolute inset-0" onClick={() => setIsMobileMenuOpen(false)} />
-          <div className="relative bg-surface rounded-t-3xl p-6 shadow-2xl max-h-[70vh] overflow-y-auto space-y-5">
+          <div className="relative bg-surface rounded-t-3xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl max-h-[80dvh] max-w-2xl mx-auto w-full overflow-y-auto space-y-5">
             <div className="flex justify-between items-center pb-2 border-b border-border">
               <div className="flex items-center gap-2.5">
                 <img src={goatLogo} alt="Goat Barber" className="w-7 h-7 rounded-lg object-contain bg-surface border border-border p-0.5" />
                 <h3 className="text-sm font-bold text-ink uppercase tracking-wider">Goat Barber Menu</h3>
               </div>
-              <button onClick={() => setIsMobileMenuOpen(false)} className="text-ink-muted hover:text-ink-body font-bold p-1">✕</button>
+              <button onClick={() => setIsMobileMenuOpen(false)} className="text-ink-muted hover:text-ink-body font-bold min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full hover:bg-surface-dim cursor-pointer">✕</button>
             </div>
             <div className="grid grid-cols-2 gap-3 text-xs">
               {userRole === 'Owner/Manager' && (
                 <button 
                   onClick={() => { setCurrentTab('dashboard'); setIsMobileMenuOpen(false); }}
-                  className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'dashboard' ? 'bg-brand-soft border-border-brand-soft text-ink-accent font-bold' : 'border-border text-ink-body hover:bg-surface-dim'}`}
+                  className={`flex items-center gap-3 p-3.5 min-h-[52px] border rounded-2xl cursor-pointer ${currentTab === 'dashboard' ? 'bg-brand-soft border-border-brand-soft text-ink-accent font-bold' : 'border-border text-ink-body hover:bg-surface-dim'}`}
                 >
                   <LayoutDashboard className="w-4 h-4 text-brand-text" />
                   <span>Dashboard</span>
@@ -1863,7 +1868,7 @@ export default function App() {
               )}
               <button 
                 onClick={() => { setCurrentTab('catalog'); setIsMobileMenuOpen(false); }}
-                className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'catalog' ? 'bg-brand-soft border-border-brand-soft text-ink-accent font-bold' : 'border-border text-ink-body hover:bg-surface-dim'}`}
+                className={`flex items-center gap-3 p-3.5 min-h-[52px] border rounded-2xl cursor-pointer ${currentTab === 'catalog' ? 'bg-brand-soft border-border-brand-soft text-ink-accent font-bold' : 'border-border text-ink-body hover:bg-surface-dim'}`}
               >
                 <Bookmark className="w-4 h-4 text-brand-text" />
                 <span>Katalog Layanan</span>
@@ -1871,7 +1876,7 @@ export default function App() {
               {userRole === 'Owner/Manager' && (
                 <button 
                   onClick={() => { setCurrentTab('users'); setIsMobileMenuOpen(false); }}
-                  className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'users' ? 'bg-brand-soft border-border-brand-soft text-ink-accent font-bold' : 'border-border text-ink-body hover:bg-surface-dim'}`}
+                  className={`flex items-center gap-3 p-3.5 min-h-[52px] border rounded-2xl cursor-pointer ${currentTab === 'users' ? 'bg-brand-soft border-border-brand-soft text-ink-accent font-bold' : 'border-border text-ink-body hover:bg-surface-dim'}`}
                 >
                   <Users className="w-4 h-4 text-brand-text" />
                   <span>Manajemen Staf</span>
@@ -1879,7 +1884,7 @@ export default function App() {
               )}
               <button 
                 onClick={() => { setCurrentTab('settings'); setIsMobileMenuOpen(false); }}
-                className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'settings' ? 'bg-brand-soft border-border-brand-soft text-ink-accent font-bold' : 'border-border text-ink-body hover:bg-surface-dim'}`}
+                className={`flex items-center gap-3 p-3.5 min-h-[52px] border rounded-2xl cursor-pointer ${currentTab === 'settings' ? 'bg-brand-soft border-border-brand-soft text-ink-accent font-bold' : 'border-border text-ink-body hover:bg-surface-dim'}`}
               >
                 <Settings className="w-4 h-4 text-brand-text" />
                 <span>Pengaturan</span>
@@ -1896,7 +1901,7 @@ export default function App() {
               </div>
               <button 
                 onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }}
-                className="w-full py-3 bg-danger-soft text-danger-ink border border-danger-border hover:opacity-90 font-bold rounded-2xl text-xs flex justify-center items-center gap-2 cursor-pointer"
+                className="w-full min-h-[48px] py-3 bg-danger-soft text-danger-ink border border-danger-border hover:opacity-90 font-bold rounded-2xl text-xs flex justify-center items-center gap-2 cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
                 Keluar Sistem

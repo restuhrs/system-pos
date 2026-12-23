@@ -290,15 +290,15 @@ export default function ReceiptModal({
                   value={customCashPaid}
                   onChange={(e) => setCustomCashPaid(e.target.value)}
                   placeholder={grandTotal.toString()}
-                  className="w-full text-xs py-2 pl-8 pr-3 rounded-xl border border-border bg-surface focus:outline-none focus:border-[#0089CB] text-ink font-bold shadow-[0_2px_6px_rgba(0,0,0,0.02)]"
+                  className="w-full min-h-[48px] text-xs py-2.5 pl-8 pr-3 rounded-xl border border-border bg-surface focus:outline-none focus:border-[#0089CB] text-ink font-bold shadow-[0_2px_6px_rgba(0,0,0,0.02)]"
                 />
               </div>
-              <div className="flex gap-1.5 pt-0.5">
+              <div className="flex flex-wrap gap-2 pt-0.5">
                 {[grandTotal, Math.ceil(grandTotal / 50000) * 50000, Math.ceil(grandTotal / 100000) * 100000].filter((val, i, self) => self.indexOf(val) === i).map((suggestedVal) => (
                   <button
                     key={suggestedVal}
                     onClick={() => setCustomCashPaid(suggestedVal.toString())}
-                    className="px-2.5 py-1 text-[9px] font-bold bg-surface border border-border text-ink-body rounded-lg hover:border-[#0089CB] hover:text-[#0089CB] transition-colors cursor-pointer"
+                    className="min-h-[48px] px-3 py-2 text-[11px] font-bold bg-surface border border-border text-ink-body rounded-xl hover:border-[#0089CB] hover:text-[#0089CB] transition-colors cursor-pointer"
                   >
                     Rp {suggestedVal.toLocaleString('id-ID')}
                   </button>
@@ -309,7 +309,7 @@ export default function ReceiptModal({
 
           <button
             onClick={() => window.print()}
-            className="w-full bg-[#0089CB] text-white font-bold uppercase tracking-wider text-xs py-3 rounded-xl hover:bg-[#006396] shadow-premium-sm cursor-pointer flex justify-center items-center gap-2 transition-all duration-150"
+            className="w-full min-h-[48px] bg-[#0089CB] text-white font-bold uppercase tracking-wider text-xs py-3 rounded-xl hover:bg-[#006396] shadow-premium-sm cursor-pointer flex justify-center items-center gap-2 transition-all duration-150"
           >
             <FileText className="w-4 h-4" />
             Cetak Struk Thermal
@@ -317,7 +317,7 @@ export default function ReceiptModal({
 
           <button
             onClick={onClose}
-            className="w-full bg-brand-secondary text-ink-accent font-bold uppercase tracking-wider text-xs py-3 rounded-xl hover:bg-[#0089CB]/20 shadow-premium-sm cursor-pointer transition-all duration-150"
+            className="w-full min-h-[48px] bg-brand-secondary text-ink-accent font-bold uppercase tracking-wider text-xs py-3 rounded-xl hover:bg-[#0089CB]/20 shadow-premium-sm cursor-pointer transition-all duration-150"
           >
             Tutup &amp; Mulai Transaksi Baru
           </button>
@@ -325,7 +325,7 @@ export default function ReceiptModal({
           {!showVoidInput ? (
             <button
               onClick={() => setShowVoidInput(true)}
-              className="w-full bg-surface-dim text-[#C85C5C] font-bold uppercase tracking-wider text-[10px] py-3 rounded-xl hover:bg-rose-500/10 transition-colors border border-border cursor-pointer"
+              className="w-full min-h-[48px] bg-surface-dim text-[#C85C5C] font-bold uppercase tracking-wider text-[10px] py-3 rounded-xl hover:bg-rose-500/10 transition-colors border border-border cursor-pointer"
             >
               Void Transaksi (Pembatalan)
             </button>
@@ -337,19 +337,19 @@ export default function ReceiptModal({
                 value={voidReason}
                 onChange={(e) => setVoidReason(e.target.value)}
                 placeholder="Contoh: Salah input harga / Salah item..."
-                className="w-full text-xs p-2.5 rounded-xl border border-border bg-surface focus:outline-none focus:border-[#0089CB] text-ink font-semibold"
+                className="w-full min-h-[48px] text-xs p-3 rounded-xl border border-border bg-surface focus:outline-none focus:border-[#0089CB] text-ink font-semibold"
               />
               <div className="flex gap-2 font-sans">
                 <button
                   onClick={() => setShowVoidInput(false)}
-                  className="flex-1 bg-surface border border-border text-ink font-bold uppercase tracking-wider text-[9px] py-2 rounded-xl cursor-pointer hover:bg-surface-hover"
+                  className="flex-1 min-h-[48px] bg-surface border border-border text-ink font-bold uppercase tracking-wider text-[10px] py-2 rounded-xl cursor-pointer hover:bg-surface-hover"
                 >
                   Batal
                 </button>
                 <button
                   onClick={handleVoidTransaction}
                   disabled={isVoiding || !voidReason.trim()}
-                  className="flex-1 bg-[#C85C5C] text-white font-bold uppercase tracking-wider text-[9px] py-2 rounded-xl cursor-pointer hover:bg-red-700 disabled:opacity-50"
+                  className="flex-1 min-h-[48px] bg-[#C85C5C] text-white font-bold uppercase tracking-wider text-[10px] py-2 rounded-xl cursor-pointer hover:bg-red-700 disabled:opacity-50"
                 >
                   {isVoiding ? 'Memproses...' : 'Konfirmasi'}
                 </button>

@@ -23,7 +23,7 @@ export default function ProductCatalog({
   const categories = Array.from(new Set(filteredTreatments.map(t => t.kategori)));
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto pr-1 font-sans">
+    <div className="flex flex-col min-w-0 font-sans">
       
       {/* Search Input */}
       <div className="relative mb-5">
@@ -33,13 +33,13 @@ export default function ProductCatalog({
           placeholder="Cari layanan atau kategori di katalog..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full bg-surface border border-border rounded-full py-3 pl-11 pr-4 text-xs font-semibold text-ink-body placeholder:text-ink-muted/50 focus:outline-none focus:border-[#0089CB] focus:ring-2 focus:ring-[rgba(0,137,203,0.10)] shadow-[0_2px_8px_rgba(15,23,42,0.05)] transition-all duration-150"
+          className="w-full min-h-[48px] bg-surface border border-border rounded-full py-3 pl-11 pr-4 text-xs font-semibold text-ink-body placeholder:text-ink-muted/50 focus:outline-none focus:border-[#0089CB] focus:ring-2 focus:ring-[rgba(0,137,203,0.10)] shadow-[0_2px_8px_rgba(15,23,42,0.05)] transition-all duration-150"
         />
       </div>
 
       <div className="space-y-4">
         {/* Catalog Header */}
-        <div className="flex justify-between items-center">
+        <div className="flex flex-wrap justify-between items-center gap-2">
           <div>
             <h2 className="text-sm font-extrabold text-ink-accent flex items-center gap-2 relative">
               <ShoppingBag className="w-4 h-4 text-brand-text" />
@@ -51,7 +51,7 @@ export default function ProductCatalog({
 
           <button
             onClick={onOpenCloseShift}
-            className="bg-brand-soft text-ink-accent border border-border-brand-soft hover:bg-[#0089CB] hover:text-white hover:border-[#0089CB] font-bold px-4 py-2 rounded-full text-[10px] uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-[0_2px_8px_rgba(15,23,42,0.05)]"
+            className="min-h-[48px] bg-brand-soft text-ink-accent border border-border-brand-soft hover:bg-[#0089CB] hover:text-white hover:border-[#0089CB] font-bold px-4 py-2 rounded-full text-[10px] uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-[0_2px_8px_rgba(15,23,42,0.05)] flex-shrink-0"
           >
             <Lock className="w-3.5 h-3.5" />
             Tutup Shift
@@ -72,7 +72,7 @@ export default function ProductCatalog({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 pt-2">
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 pt-2">
             {filteredTreatments.map((treatment) => {
               const inCart = cart.find((item) => item.treatment.id === treatment.id);
               const monogram = treatment.nama_layanan
@@ -90,7 +90,7 @@ export default function ProductCatalog({
                       addToCart(treatment);
                     }
                   }}
-                  className={`relative bg-surface border rounded-2xl p-4 flex flex-col justify-between h-40 transition-all duration-200 ${
+                  className={`relative bg-surface border rounded-2xl p-4 flex flex-col justify-between min-h-[172px] transition-all duration-200 ${
                     treatment.availableOffline
                       ? 'border-border hover:shadow-[0_8px_24px_rgba(15,23,42,0.08)] hover:border-[#0089CB] hover:-translate-y-0.5 cursor-pointer shadow-[0_2px_8px_rgba(15,23,42,0.05)]'
                       : 'border-border select-none opacity-70 shadow-none'
@@ -118,7 +118,7 @@ export default function ProductCatalog({
                     {treatment.availableOffline ? (
                       <button
                         onClick={(e) => { e.stopPropagation(); addToCart(treatment); }}
-                        className={`min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer font-bold text-xs ${
+                        className={`min-w-[48px] min-h-[48px] px-3 rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer font-bold text-xs ${
                           inCart
                             ? 'bg-[#0089CB] text-white shadow-[0_4px_12px_rgba(15,23,42,0.14)]'
                             : 'bg-brand-soft border border-border-brand-soft text-ink-accent hover:bg-[#0089CB] hover:text-white hover:border-[#0089CB] hover:shadow-[0_4px_12px_rgba(15,23,42,0.14)]'
@@ -127,10 +127,10 @@ export default function ProductCatalog({
                         {inCart ? (
                           <span>+{inCart.quantity}</span>
                         ) : (
-                          <Plus className="w-3.5 h-3.5" />
+                          <Plus className="w-4 h-4" />
                         )}
                       </button>
-                    ) : <div className="min-h-[32px]" />}
+                    ) : <div className="min-h-[48px]" />}
                   </div>
 
                   {!treatment.availableOffline && (

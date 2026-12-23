@@ -73,10 +73,10 @@ export default function CartPanel({
   };
 
   return (
-    <aside className="w-full flex-shrink-0 flex flex-col h-full lg:h-[calc(100vh-140px)] bg-surface border border-border rounded-2xl shadow-[0_8px_24px_rgba(15,23,42,0.05)] overflow-hidden font-sans">
+    <aside className="w-full flex-shrink-0 flex flex-col h-full min-h-0 bg-surface border border-border rounded-2xl shadow-[0_8px_24px_rgba(15,23,42,0.05)] overflow-hidden font-sans">
       
       {/* Customer Header Selector */}
-      <div className="p-4 border-b border-border bg-surface space-y-3">
+      <div className="p-4 border-b border-border bg-surface space-y-3 flex-shrink-0">
         {CHECKOUT_V2_ENABLED ? (
           <div className="p-3 bg-brand-soft border border-border-brand-soft rounded-xl flex items-start gap-2.5">
             <Info className="w-4 h-4 text-ink-accent mt-0.5 flex-shrink-0" />
@@ -92,7 +92,7 @@ export default function CartPanel({
                 <select
                   value={selectedCustomerId}
                   onChange={(e) => setSelectedCustomerId(e.target.value)}
-                  className="text-[10px] font-bold bg-brand-soft px-2 py-1 rounded-lg border border-border-brand-soft text-ink-accent focus:outline-none focus:border-[#0089CB] cursor-pointer"
+                  className="min-h-[48px] text-xs font-bold bg-brand-soft px-3 py-2 rounded-lg border border-border-brand-soft text-ink-accent focus:outline-none focus:border-[#0089CB] cursor-pointer"
                 >
                   {customers.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
@@ -107,8 +107,10 @@ export default function CartPanel({
         )}
       </div>
 
-      {/* Cart Items List */}
-      <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
+      {/* Scrollable Middle Area (Cart Items + Offline Verification) */}
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
+        {/* Cart Items List */}
+        <div className="flex-1 min-h-[110px] p-4 sm:p-5 flex flex-col gap-3 sm:gap-4">
         {cart.length > 0 ? (
           cart.map((item) => (
             <div key={item.treatment.id} className="flex justify-between items-start border-b border-border/70 pb-3">
@@ -124,9 +126,10 @@ export default function CartPanel({
                 </span>
                 <button
                   onClick={() => removeFromCart(item.treatment.id)}
-                  className="text-danger-ink mt-2 opacity-80 hover:opacity-100 transition-opacity p-1.5 hover:bg-danger-soft rounded-xl cursor-pointer"
+                  className="min-w-[48px] min-h-[48px] flex items-center justify-center text-danger-ink mt-1 opacity-80 hover:opacity-100 transition-opacity hover:bg-danger-soft rounded-xl cursor-pointer"
+                  aria-label="Hapus item"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -144,42 +147,10 @@ export default function CartPanel({
             </div>
           </div>
         )}
-      </div>
-
-      {/* Pricing Summary */}
-      <div className="p-4 bg-surface-dim border-t border-border space-y-2 text-xs font-semibold">
-        <div className="flex justify-between items-center gap-2">
-          <span className="text-ink-muted font-normal truncate">Subtotal</span>
-          <span className="font-bold font-mono text-ink-body whitespace-nowrap text-right flex-shrink-0">
-            Rp {subtotal.toLocaleString('id-ID')}
-          </span>
         </div>
-        {discountAmount > 0 && activeDiscount && (
-          <div className="flex justify-between items-center text-green-600 gap-2">
-            <span className="font-normal truncate">
-              Diskon ({activeDiscount.nama})
-            </span>
-            <span className="font-bold font-mono whitespace-nowrap text-right flex-shrink-0">
-              - Rp {discountAmount.toLocaleString('id-ID')}
-            </span>
-          </div>
-        )}
-        <div className="pt-2.5 border-t border-border flex justify-between items-center gap-2">
-          <span className="text-sm font-extrabold text-ink-accent truncate">Grand Total</span>
-          <span className="text-sm font-extrabold text-ink-accent font-mono whitespace-nowrap text-right flex-shrink-0">
-            Rp {grandTotal.toLocaleString('id-ID')}
-          </span>
-        </div>
-      </div>
 
-      {/* Payment Selection */}
-      <PaymentSelector
-        paymentMethod={paymentMethod}
-        setPaymentMethod={setPaymentMethod}
-      />
-
-      {/* Offline Verification */}
-      {requiresOfflineVerification && (
+        {/* Offline Verification */}
+        {requiresOfflineVerification && (
         <div className="border-t border-border bg-surface">
           <div className="flex items-center gap-2 px-4 py-2 bg-surface-dim border-b border-border">
             <CloudOff className="w-3.5 h-3.5 text-[#C85C5C] flex-shrink-0" />
@@ -193,7 +164,7 @@ export default function CartPanel({
             <button
               type="button"
               onClick={() => setOfflineVerificationMode('sender')}
-              className={`flex-1 py-2 text-[9px] font-bold uppercase tracking-wider text-center border-b-2 transition-all cursor-pointer ${
+              className={`flex-1 min-h-[48px] py-2 text-[10px] font-bold uppercase tracking-wider text-center border-b-2 transition-all cursor-pointer ${
                 offlineVerificationMode === 'sender'
                   ? 'border-[#C5A880] text-ink bg-surface'
                   : 'border-transparent text-ink-muted hover:bg-surface/40'
@@ -204,7 +175,7 @@ export default function CartPanel({
             <button
               type="button"
               onClick={() => setOfflineVerificationMode('photo')}
-              className={`flex-1 py-2 text-[9px] font-bold uppercase tracking-wider text-center border-b-2 transition-all cursor-pointer ${
+              className={`flex-1 min-h-[48px] py-2 text-[10px] font-bold uppercase tracking-wider text-center border-b-2 transition-all cursor-pointer ${
                 offlineVerificationMode === 'photo'
                   ? 'border-[#C5A880] text-ink bg-surface'
                   : 'border-transparent text-ink-muted hover:bg-surface/40'
@@ -224,7 +195,7 @@ export default function CartPanel({
                   type="text"
                   value={senderName}
                   onChange={(e) => setSenderName(e.target.value)}
-                  className={`w-full bg-surface-dim border rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#0089CB] transition-all text-ink ${
+                  className={`w-full min-h-[48px] bg-surface-dim border rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#0089CB] transition-all text-ink ${
                     senderName.trim().length === 0 ? 'border-[#C85C5C]/50' : 'border-border'
                   }`}
                   placeholder="Contoh: BCA Dian / Atas Nama Budi..."
@@ -279,25 +250,60 @@ export default function CartPanel({
             )}
           </div>
         </div>
-      )}
+        )}
 
-      {/* Cash Offline Notice */}
-      {!isOnline && paymentMethod === 'Cash' && (
-        <div className="border-t border-border px-4 py-2.5 bg-success-soft flex items-center gap-2">
-          <CheckCircle className="w-3.5 h-3.5 text-success-ink flex-shrink-0" />
-          <p className="text-[10px] font-semibold text-success-ink">
-            Tunai (Cash) offline tidak membutuhkan verifikasi. Transaksi disimpan ke antrean lokal.
-          </p>
+        {/* Cash Offline Notice */}
+        {!isOnline && paymentMethod === 'Cash' && (
+          <div className="border-t border-border px-4 py-2.5 bg-success-soft flex items-center gap-2">
+            <CheckCircle className="w-3.5 h-3.5 text-success-ink flex-shrink-0" />
+            <p className="text-[10px] font-semibold text-success-ink">
+              Tunai (Cash) offline tidak membutuhkan verifikasi. Transaksi disimpan ke antrean lokal.
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Pricing Summary */}
+      <div className="p-4 bg-surface-dim border-t border-border space-y-2 text-xs font-semibold flex-shrink-0">
+        <div className="flex justify-between items-center gap-2">
+          <span className="text-ink-muted font-normal truncate">Subtotal</span>
+          <span className="font-bold font-mono text-ink-body whitespace-nowrap text-right flex-shrink-0">
+            Rp {subtotal.toLocaleString('id-ID')}
+          </span>
         </div>
-      )}
+        {discountAmount > 0 && activeDiscount && (
+          <div className="flex justify-between items-center text-green-600 gap-2">
+            <span className="font-normal truncate">
+              Diskon ({activeDiscount.nama})
+            </span>
+            <span className="font-bold font-mono whitespace-nowrap text-right flex-shrink-0">
+              - Rp {discountAmount.toLocaleString('id-ID')}
+            </span>
+          </div>
+        )}
+        <div className="pt-2.5 border-t border-border flex justify-between items-center gap-2">
+          <span className="text-sm font-extrabold text-ink-accent truncate">Grand Total</span>
+          <span className="text-sm font-extrabold text-ink-accent font-mono whitespace-nowrap text-right flex-shrink-0">
+            Rp {grandTotal.toLocaleString('id-ID')}
+          </span>
+        </div>
+      </div>
+
+      {/* Payment Selection */}
+      <div className="flex-shrink-0">
+        <PaymentSelector
+          paymentMethod={paymentMethod}
+          setPaymentMethod={setPaymentMethod}
+        />
+      </div>
 
       {/* Checkout Execution Button */}
-      <div className="p-4 pt-3 bg-surface">
+      <div className="p-4 pt-3 bg-surface flex-shrink-0">
         <button
           onClick={handleCheckout}
           disabled={isCheckoutDisabled}
           id="checkout-btn"
-          className={`w-full py-3.5 rounded-full font-bold uppercase tracking-wider text-xs transition-all flex items-center justify-center gap-2 cursor-pointer ${
+          className={`w-full min-h-[48px] py-3.5 rounded-full font-bold uppercase tracking-wider text-xs transition-all flex items-center justify-center gap-2 cursor-pointer ${
             isCheckoutDisabled
               ? 'bg-surface-hover text-ink-muted border border-border cursor-not-allowed opacity-60 shadow-none'
               : 'bg-[#0089CB] text-white hover:bg-[#006396] shadow-[0_4px_20px_rgba(15,23,42,0.14)] hover:shadow-[0_6px_28px_rgba(15,23,42,0.14)] hover:-translate-y-0.5 active:translate-y-0'

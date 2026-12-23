@@ -103,7 +103,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
                   onChange={(e) => { setEmail(e.target.value); setErrorMessage(null); }}
                   placeholder="username atau email"
                   disabled={isLoading}
-                  className="w-full bg-surface-dim border border-border rounded-xl py-3 pl-10 pr-4 text-xs font-semibold text-ink focus:outline-none focus:border-[#0089CB] focus:ring-2 focus:ring-[rgba(0,137,203,0.08)] transition-all disabled:opacity-60 disabled:cursor-not-allowed placeholder:text-ink-muted/50"
+                  className="w-full min-h-[48px] bg-surface-dim border border-border rounded-xl py-3 pl-10 pr-4 text-xs font-semibold text-ink focus:outline-none focus:border-[#0089CB] focus:ring-2 focus:ring-[rgba(0,137,203,0.08)] transition-all disabled:opacity-60 disabled:cursor-not-allowed placeholder:text-ink-muted/50"
                 />
               </div>
             </div>
@@ -126,13 +126,13 @@ export default function LoginView({ onLogin }: LoginViewProps) {
                   onChange={(e) => { setPassword(e.target.value); setErrorMessage(null); }}
                   placeholder="••••••••••••"
                   disabled={isLoading}
-                  className="w-full bg-surface-dim border border-border rounded-xl py-3 pl-10 pr-10 text-xs font-semibold text-ink focus:outline-none focus:border-[#0089CB] focus:ring-2 focus:ring-[rgba(0,137,203,0.08)] transition-all disabled:opacity-60 disabled:cursor-not-allowed placeholder:text-ink-muted/50"
+                  className="w-full min-h-[48px] bg-surface-dim border border-border rounded-xl py-3 pl-10 pr-12 text-xs font-semibold text-ink focus:outline-none focus:border-[#0089CB] focus:ring-2 focus:ring-[rgba(0,137,203,0.08)] transition-all disabled:opacity-60 disabled:cursor-not-allowed placeholder:text-ink-muted/50"
                 />
                 <button 
                   type="button" 
                   onClick={() => setShowPassword(!showPassword)}
                   tabIndex={-1}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-brand-text transition-colors cursor-pointer"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[48px] min-h-[48px] flex items-center justify-center text-ink-muted hover:text-brand-text transition-colors cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -152,7 +152,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
               id="login-submit-btn"
               type="submit"
               disabled={isLoading || !email || !password}
-              className="w-full bg-[#0089CB] text-white font-bold text-xs h-12 rounded-xl hover:bg-[#006396] transition-all shadow-[0_4px_16px_rgba(15,23,42,0.10)] hover:shadow-[0_6px_22px_rgba(15,23,42,0.14)] flex justify-center items-center gap-2 mt-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none hover:-translate-y-0.5 active:translate-y-0 uppercase tracking-widest"
+              className="w-full min-h-[48px] bg-[#0089CB] text-white font-bold text-xs h-12 rounded-xl hover:bg-[#006396] transition-all shadow-[0_4px_16px_rgba(15,23,42,0.10)] hover:shadow-[0_6px_22px_rgba(15,23,42,0.14)] flex justify-center items-center gap-2 mt-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none hover:-translate-y-0.5 active:translate-y-0 uppercase tracking-widest"
             >
               {isLoading ? (
                 <>

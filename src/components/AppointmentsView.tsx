@@ -99,11 +99,11 @@ export default function AppointmentsView({
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [selectedAppIdForAction, setSelectedAppIdForAction] = useState<string | null>(null);
 
-  const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
+  const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 1024 : false);
   const [selectedTherapistId, setSelectedTherapistId] = useState<string>('ALL');
 
   React.useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 768);
+    const handleResize = () => setIsMobile(window.innerWidth < 1024);
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
@@ -275,27 +275,27 @@ export default function AppointmentsView({
   return (
     <div className="space-y-6 font-sans" id="appointments-view">
       {/* Controls Bar & Header */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-surface rounded-2xl p-5 shadow-premium-sm border border-border">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 bg-surface rounded-2xl p-5 shadow-premium-sm border border-border">
         <div>
           <h2 className="text-lg font-bold text-ink tracking-tight">Therapist Scheduling Matrix</h2>
           <p className="text-[11px] text-ink-muted font-medium mt-0.5">Coordinate client treatments, manage work schedules and mitigate conflict overlaps.</p>
         </div>
 
-        <div className="flex flex-wrap gap-2.5 items-center justify-between md:justify-end">
-          <div className="flex items-center gap-1 bg-surface-dim px-3 py-1.5 rounded-xl border border-border">
-            <button className="p-1 hover:bg-surface rounded-lg transition-colors cursor-pointer text-brand-text">
-              <ChevronLeft className="w-3.5 h-3.5" />
+        <div className="flex flex-wrap gap-2.5 items-center justify-between lg:justify-end">
+          <div className="flex items-center gap-1 bg-surface-dim px-1.5 py-1 rounded-xl border border-border">
+            <button className="min-w-[48px] min-h-[48px] flex items-center justify-center hover:bg-surface rounded-lg transition-colors cursor-pointer text-brand-text">
+              <ChevronLeft className="w-4 h-4" />
             </button>
             <span className="font-bold text-xs text-ink px-2 font-mono">{selectedDate}</span>
-            <button className="p-1 hover:bg-surface rounded-lg transition-colors cursor-pointer text-brand-text">
-              <ChevronRight className="w-3.5 h-3.5" />
+            <button className="min-w-[48px] min-h-[48px] flex items-center justify-center hover:bg-surface rounded-lg transition-colors cursor-pointer text-brand-text">
+              <ChevronRight className="w-4 h-4" />
             </button>
           </div>
 
           <div className="flex gap-1 bg-surface-dim p-1 rounded-xl border border-border">
             <button 
               onClick={() => setViewMode('Hari')}
-              className={`px-3.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+              className={`px-3.5 min-h-[48px] text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                 viewMode === 'Hari' 
                   ? 'bg-surface shadow-premium-sm text-brand-text border border-border/50 font-bold' 
                   : 'text-ink-body hover:text-brand-text'
@@ -305,7 +305,7 @@ export default function AppointmentsView({
             </button>
             <button 
               onClick={() => setViewMode('Minggu')}
-              className={`px-3.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+              className={`px-3.5 min-h-[48px] text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                 viewMode === 'Minggu' 
                   ? 'bg-surface shadow-premium-sm text-brand-text border border-border/50 font-bold' 
                   : 'text-ink-body hover:text-brand-text'
@@ -317,7 +317,7 @@ export default function AppointmentsView({
 
           <button 
             onClick={() => setIsDrawerOpen(true)}
-            className="bg-[#0089CB] text-white hover:bg-[#0C3B54] hover:shadow-premium-md transition-all font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 text-xs shadow-premium-sm cursor-pointer ml-auto md:ml-0"
+            className="bg-[#0089CB] text-white hover:bg-[#0C3B54] hover:shadow-premium-md transition-all font-bold px-4 min-h-[48px] rounded-xl flex items-center gap-1.5 text-xs shadow-premium-sm cursor-pointer ml-auto lg:ml-0"
           >
             <Plus className="w-4 h-4" />
             New Booking
@@ -345,7 +345,7 @@ export default function AppointmentsView({
             <button 
               type="button"
               onClick={() => setSelectedTherapistId('ALL')}
-              className={`px-4 py-2.5 text-xs font-bold rounded-xl transition-all flex-shrink-0 cursor-pointer ${
+              className={`px-4 min-h-[48px] text-xs font-bold rounded-xl transition-all flex-shrink-0 cursor-pointer ${
                 selectedTherapistId === 'ALL' 
                   ? 'bg-[#0089CB] text-white shadow-sm' 
                   : 'bg-surface-dim text-ink border border-border/50'
@@ -358,7 +358,7 @@ export default function AppointmentsView({
                 type="button"
                 key={t.id}
                 onClick={() => setSelectedTherapistId(t.id)}
-                className={`px-4 py-2.5 text-xs font-bold rounded-xl transition-all flex-shrink-0 cursor-pointer ${
+                className={`px-4 min-h-[48px] text-xs font-bold rounded-xl transition-all flex-shrink-0 cursor-pointer ${
                   selectedTherapistId === t.id 
                     ? 'bg-[#0089CB] text-white shadow-sm' 
                     : 'bg-surface-dim text-ink border border-border/50'
@@ -413,7 +413,7 @@ export default function AppointmentsView({
                           }));
                           setIsDrawerOpen(true);
                         }}
-                        className="w-full py-2.5 border border-dashed border-border hover:border-[#0089CB] rounded-xl flex items-center justify-center text-[10px] font-semibold text-ink-muted hover:text-brand-text transition-all cursor-pointer"
+                        className="w-full min-h-[48px] py-2.5 border border-dashed border-border hover:border-[#0089CB] rounded-xl flex items-center justify-center text-xs font-semibold text-ink-muted hover:text-brand-text transition-all cursor-pointer"
                       >
                         + Tambah Slot {hour}
                       </button>
@@ -425,26 +425,27 @@ export default function AppointmentsView({
           </div>
         </div>
       ) : (
-        <div className="bg-surface border border-border rounded-2xl shadow-premium-md overflow-hidden">
-          {/* Matrix Header (X-Axis Resources) */}
-          <div className="grid border-b border-border bg-surface-dim/20"
-            style={{ gridTemplateColumns: `80px repeat(${activeTherapists.length}, 1fr)` }}>
-            <div className="p-4 text-right text-[10px] font-bold text-ink-muted border-r border-border/50 flex items-end justify-end font-mono">
-              WIB +07
-            </div>
-            {activeTherapists.map((therapist) => (
-              <div key={therapist.id} className="p-4 text-center border-r border-border/40 last:border-r-0">
-                <span className="text-xs font-bold text-ink block leading-tight">{getTherapistDisplayName(therapist)}</span>
-                <span className="inline-block text-[9px] font-bold text-brand-text mt-1.5 uppercase tracking-wider bg-surface-dim px-2 py-0.5 rounded-md border border-border/40">
-                  Terapis Aktif
-                </span>
+        <div className="bg-surface border border-border rounded-2xl shadow-premium-md overflow-x-auto">
+          <div className="min-w-[680px]">
+            {/* Matrix Header (X-Axis Resources) */}
+            <div className="grid border-b border-border bg-surface-dim/20"
+              style={{ gridTemplateColumns: `80px repeat(${activeTherapists.length}, minmax(150px, 1fr))` }}>
+              <div className="p-4 text-right text-[10px] font-bold text-ink-muted border-r border-border/50 flex items-end justify-end font-mono">
+                WIB +07
               </div>
-            ))}
-          </div>
+              {activeTherapists.map((therapist) => (
+                <div key={therapist.id} className="p-4 text-center border-r border-border/40 last:border-r-0">
+                  <span className="text-xs font-bold text-ink block leading-tight">{getTherapistDisplayName(therapist)}</span>
+                  <span className="inline-block text-[9px] font-bold text-brand-text mt-1.5 uppercase tracking-wider bg-surface-dim px-2 py-0.5 rounded-md border border-border/40">
+                    Terapis Aktif
+                  </span>
+                </div>
+              ))}
+            </div>
 
-          {/* Matrix Body (Y-Axis Time & Resource Lanes) */}
-          <div className="grid relative bg-surface min-h-[760px]"
-            style={{ gridTemplateColumns: `80px repeat(${activeTherapists.length}, 1fr)` }}>
+            {/* Matrix Body (Y-Axis Time & Resource Lanes) */}
+            <div className="grid relative bg-surface min-h-[760px]"
+              style={{ gridTemplateColumns: `80px repeat(${activeTherapists.length}, minmax(150px, 1fr))` }}>
             {/* Horizontal Grid lines helper */}
             <div className="absolute inset-0 pointer-events-none flex flex-col z-0">
               {hours.map((_, i) => (
@@ -516,6 +517,7 @@ export default function AppointmentsView({
               );
             })}
           </div>
+          </div>
         </div>
       )}
 
@@ -544,7 +546,7 @@ export default function AppointmentsView({
               </h3>
               <button 
                 onClick={() => setIsDrawerOpen(false)}
-                className="text-ink-muted hover:text-ink p-1.5 rounded-full hover:bg-surface-dim transition-colors cursor-pointer"
+                className="text-ink-muted hover:text-ink min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full hover:bg-surface-dim transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -685,14 +687,14 @@ export default function AppointmentsView({
                 <button 
                   type="button"
                   onClick={() => setIsDrawerOpen(false)}
-                  className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-ink-muted border border-border hover:bg-surface-hover transition-colors cursor-pointer"
+                  className="px-5 min-h-[48px] rounded-xl font-bold uppercase tracking-wider text-xs text-ink-muted border border-border hover:bg-surface-hover transition-colors cursor-pointer"
                 >
                   Batal
                 </button>
                 <button 
                   type="submit"
                   disabled={conflictDetection.isConflict || (!formData.customerName && !formData.customerId) || !formData.treatmentId || !formData.therapistId}
-                  className={`px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-white transition-all cursor-pointer ${
+                  className={`px-5 min-h-[48px] rounded-xl font-bold uppercase tracking-wider text-xs text-white transition-all cursor-pointer ${
                     conflictDetection.isConflict || (!formData.customerName && !formData.customerId) || !formData.treatmentId || !formData.therapistId
                       ? 'bg-surface-hover text-ink-muted border border-border cursor-not-allowed opacity-60 shadow-none' 
                       : 'bg-[#0089CB] hover:bg-[#0C3B54] shadow-premium-sm hover:shadow-premium-md'
@@ -729,9 +731,9 @@ export default function AppointmentsView({
                 </h3>
                 <button 
                   onClick={() => setSelectedAppIdForAction(null)}
-                  className="text-ink-muted hover:text-ink p-1 rounded-full hover:bg-surface-dim transition-colors cursor-pointer"
+                  className="text-ink-muted hover:text-ink min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full hover:bg-surface-dim transition-colors cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
 
@@ -782,7 +784,7 @@ export default function AppointmentsView({
                       }
                       setSelectedAppIdForAction(null);
                     }}
-                    className="w-full bg-[#0089CB] text-white hover:bg-[#0C3B54] hover:shadow-premium-sm transition-all font-bold py-2.5 rounded-xl text-center cursor-pointer text-xs flex items-center justify-center gap-1.5"
+                    className="w-full bg-[#0089CB] text-white hover:bg-[#0C3B54] hover:shadow-premium-sm transition-all font-bold min-h-[48px] rounded-xl text-center cursor-pointer text-xs flex items-center justify-center gap-1.5"
                   >
                     <CheckCircle className="w-4 h-4" />
                     Selesaikan &amp; Bayar di POS
@@ -798,7 +800,7 @@ export default function AppointmentsView({
                       }
                       setSelectedAppIdForAction(null);
                     }}
-                    className="w-full bg-surface hover:bg-danger-soft text-danger-ink border border-danger-border transition-colors font-bold py-2 rounded-xl text-center cursor-pointer text-xs"
+                    className="w-full bg-surface hover:bg-danger-soft text-danger-ink border border-danger-border transition-colors font-bold min-h-[48px] rounded-xl text-center cursor-pointer text-xs"
                   >
                     Batalkan Reservasi
                   </button>
@@ -807,7 +809,7 @@ export default function AppointmentsView({
                 <button
                   type="button"
                   onClick={() => setSelectedAppIdForAction(null)}
-                  className="w-full bg-surface hover:bg-surface-dim text-ink-muted border border-border transition-colors font-bold py-2 rounded-xl text-center cursor-pointer text-xs"
+                  className="w-full bg-surface hover:bg-surface-dim text-ink-muted border border-border transition-colors font-bold min-h-[48px] rounded-xl text-center cursor-pointer text-xs"
                 >
                   Kembali
                 </button>

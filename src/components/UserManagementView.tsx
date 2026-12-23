@@ -268,7 +268,7 @@ export default function UserManagementView({
               setIsTherapistDrawerOpen(true);
             }
           }}
-          className="bg-[#0089CB] text-white hover:bg-[#0C3B54] hover:shadow-premium-md transition-all font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-premium-sm text-xs cursor-pointer h-9"
+          className="bg-[#0089CB] text-white hover:bg-[#0C3B54] hover:shadow-premium-md transition-all font-bold px-4 min-h-[48px] rounded-xl flex items-center gap-1.5 shadow-premium-sm text-xs cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           {activeTab === 'staff' ? 'Add Staff Account' : 'Add Therapist'}
@@ -276,14 +276,14 @@ export default function UserManagementView({
       </div>
 
       {/* Tabs selection */}
-      <div className="flex gap-2 border-b border-border pb-px">
+      <div className="flex gap-2 border-b border-border pb-px overflow-x-auto">
         <button
           onClick={() => {
             setErrorMsg(null);
             setSuccessMsg(null);
             setActiveTab('staff');
           }}
-          className={`pb-2.5 px-4 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+          className={`min-h-[48px] flex items-center px-4 text-xs font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
             activeTab === 'staff'
               ? 'border-[#0089CB] text-brand-text'
               : 'border-transparent text-ink-muted hover:text-ink'
@@ -297,7 +297,7 @@ export default function UserManagementView({
             setSuccessMsg(null);
             setActiveTab('therapists');
           }}
-          className={`pb-2.5 px-4 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+          className={`min-h-[48px] flex items-center px-4 text-xs font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
             activeTab === 'therapists'
               ? 'border-[#0089CB] text-brand-text'
               : 'border-transparent text-ink-muted hover:text-ink'
@@ -337,7 +337,7 @@ export default function UserManagementView({
                   placeholder="Cari staff berdasarkan nama, username, email..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full bg-surface border border-border rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-ink focus:outline-none focus:border-[#0089CB] placeholder:text-ink-muted/60"
+                  className="w-full min-h-[48px] bg-surface border border-border rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-ink focus:outline-none focus:border-[#0089CB] placeholder:text-ink-muted/60"
                 />
               </div>
               <span className="text-[10px] font-bold text-ink-accent font-mono bg-brand-soft px-3 py-1.5 rounded-xl border border-border-brand-soft flex-shrink-0">
@@ -410,7 +410,7 @@ export default function UserManagementView({
                               <button
                                 onClick={() => handleToggleActive(user.id, user.is_active)}
                                 disabled={actionLoading !== null}
-                                className={`px-2.5 py-1 text-xs font-bold hover:underline cursor-pointer flex items-center gap-1 ml-auto bg-transparent border-none ${
+                                className={`px-3 min-h-[48px] text-xs font-bold hover:underline cursor-pointer inline-flex items-center gap-1 ml-auto bg-transparent border-none ${
                                   user.is_active
                                     ? 'text-danger-ink hover:opacity-80'
                                     : 'text-success-ink hover:opacity-80'
@@ -459,7 +459,7 @@ export default function UserManagementView({
                   placeholder="Cari terapis berdasarkan nama..."
                   value={therapistSearchTerm}
                   onChange={(e) => setTherapistSearchTerm(e.target.value)}
-                  className="w-full bg-surface border border-border rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-ink focus:outline-none focus:border-[#0089CB] placeholder:text-ink-muted/60"
+                  className="w-full min-h-[48px] bg-surface border border-border rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-ink focus:outline-none focus:border-[#0089CB] placeholder:text-ink-muted/60"
                 />
               </div>
               <span className="text-[10px] font-bold text-ink-accent font-mono bg-brand-soft px-3 py-1.5 rounded-xl border border-border-brand-soft flex-shrink-0">
@@ -499,7 +499,7 @@ export default function UserManagementView({
                           </span>
                         </td>
                         <td className="py-4 px-6 text-right">
-                          <div className="flex items-center justify-end gap-3.5">
+                          <div className="flex items-center justify-end gap-2">
                             <button
                               onClick={() => {
                                 setEditingTherapist(therapist);
@@ -508,7 +508,7 @@ export default function UserManagementView({
                                 setSuccessMsg(null);
                                 setIsTherapistDrawerOpen(true);
                               }}
-                              className="text-ink-muted hover:text-ink flex items-center gap-1 text-xs font-bold bg-transparent border-none cursor-pointer"
+                              className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 px-3 min-h-[48px] text-xs font-bold bg-transparent border-none cursor-pointer"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                               Edit Nama
@@ -516,7 +516,7 @@ export default function UserManagementView({
                             <button
                               onClick={() => handleToggleTherapistActive(therapist)}
                               disabled={actionLoading !== null}
-                              className={`px-2.5 py-1 text-xs font-bold hover:underline cursor-pointer flex items-center gap-1 bg-transparent border-none ${
+                              className={`px-3 min-h-[48px] text-xs font-bold hover:underline cursor-pointer inline-flex items-center gap-1.5 bg-transparent border-none ${
                                 therapist.is_active
                                   ? 'text-rose-600 hover:text-[#C85C5C]'
                                   : 'text-emerald-600 hover:text-emerald-800'
@@ -571,7 +571,7 @@ export default function UserManagementView({
               </h3>
               <button 
                 onClick={() => setIsDrawerOpen(false)}
-                className="text-ink-muted hover:text-ink p-1.5 rounded-full hover:bg-surface-dim transition-colors"
+                className="text-ink-muted hover:text-ink min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full hover:bg-surface-dim transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -663,13 +663,13 @@ export default function UserManagementView({
                       value={formData.password}
                       onChange={handleInputChange}
                       placeholder="Minimal 6 karakter..."
-                      className="w-full pl-10 pr-10 py-3 bg-surface-dim border border-border rounded-xl text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
+                      className="w-full min-h-[48px] pl-10 pr-12 py-3 bg-surface-dim border border-border rounded-xl text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
                     />
                     <button 
                       type="button" 
                       onClick={() => setShowPassword(!showPassword)}
                       tabIndex={-1}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink cursor-pointer"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[48px] min-h-[48px] flex items-center justify-center text-ink-muted hover:text-ink cursor-pointer"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -682,14 +682,14 @@ export default function UserManagementView({
                 <button 
                   type="button"
                   onClick={() => setIsDrawerOpen(false)}
-                  className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-ink-muted border border-border hover:bg-surface-hover transition-colors"
+                  className="px-5 min-h-[48px] rounded-xl font-bold uppercase tracking-wider text-xs text-ink-muted border border-border hover:bg-surface-hover transition-colors cursor-pointer"
                 >
                   Batal
                 </button>
                 <button 
                   type="submit"
                   disabled={actionLoading === 'submit'}
-                  className={`px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-white transition-all cursor-pointer bg-[#0089CB] hover:bg-[#0C3B54] shadow-premium-sm hover:shadow-premium-md`}
+                  className={`px-5 min-h-[48px] rounded-xl font-bold uppercase tracking-wider text-xs text-white transition-all cursor-pointer bg-[#0089CB] hover:bg-[#0C3B54] shadow-premium-sm hover:shadow-premium-md flex items-center justify-center gap-1.5`}
                 >
                   {actionLoading === 'submit' ? (
                     <>
@@ -723,7 +723,7 @@ export default function UserManagementView({
               </h3>
               <button 
                 onClick={() => setIsTherapistDrawerOpen(false)}
-                className="text-ink-muted hover:text-ink p-1.5 rounded-full hover:bg-surface-dim transition-colors cursor-pointer"
+                className="text-ink-muted hover:text-ink min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full hover:bg-surface-dim transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -757,14 +757,14 @@ export default function UserManagementView({
                 <button 
                   type="button"
                   onClick={() => setIsTherapistDrawerOpen(false)}
-                  className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-ink-muted border border-border hover:bg-surface-hover transition-colors cursor-pointer"
+                  className="px-5 min-h-[48px] rounded-xl font-bold uppercase tracking-wider text-xs text-ink-muted border border-border hover:bg-surface-hover transition-colors cursor-pointer"
                 >
                   Batal
                 </button>
                 <button 
                   type="submit"
                   disabled={actionLoading === 'therapist-submit'}
-                  className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-white transition-all cursor-pointer bg-[#0089CB] hover:bg-[#0C3B54] shadow-premium-sm hover:shadow-premium-md"
+                  className="px-5 min-h-[48px] rounded-xl font-bold uppercase tracking-wider text-xs text-white transition-all cursor-pointer bg-[#0089CB] hover:bg-[#0C3B54] shadow-premium-sm hover:shadow-premium-md flex items-center justify-center gap-1.5"
                 >
                   {actionLoading === 'therapist-submit' ? (
                     <>
