@@ -113,6 +113,7 @@ ALTER TABLE appointments ENABLE ROW LEVEL SECURITY;
 CREATE TABLE cash_shifts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     cashier_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    operator_name TEXT NULL,
     start_time TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     end_time TIMESTAMPTZ,
     starting_cash NUMERIC(12,2) NOT NULL DEFAULT 0.00,
@@ -131,6 +132,8 @@ CREATE TABLE transactions (
     customer_id UUID NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
     appointment_id UUID NULL REFERENCES appointments(id) ON DELETE SET NULL,
     processed_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    discount_id UUID NULL REFERENCES discounts(id) ON DELETE SET NULL,
+    discount_amount NUMERIC(12,2) NOT NULL DEFAULT 0.00,
     payment_method VARCHAR(30) NOT NULL CONSTRAINT chk_payment_method CHECK (payment_method IN ('Cash', 'QRIS', 'Bank Transfer')),
     offline_sender VARCHAR(100) NULL, -- Opsi A offline verification
     offline_media VARCHAR(512) NULL, -- Opsi B offline Supabase Storage URL
