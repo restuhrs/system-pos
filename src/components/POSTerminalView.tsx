@@ -523,7 +523,7 @@ export default function POSTerminalView({
           transaction_id: tx.id,
           service_id: item.service_id,
           price_at_sale: item.price_at_sale,
-          quantity: item.quantity
+          quantity: item.quantity || 1
         }));
 
         const { error: itemsErr } = await supabase.from('transaction_items').insert(itemsToInsert);
@@ -531,7 +531,10 @@ export default function POSTerminalView({
 
         const { error: statusErr } = await supabase
           .from('transactions')
-          .update({ status: 'Done' })
+          .update({
+            status: 'Done',
+            synchronized_at: new Date().toISOString()
+          })
           .eq('id', tx.id);
         if (statusErr) throw statusErr;
 

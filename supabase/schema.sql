@@ -158,6 +158,7 @@ CREATE TABLE transaction_items (
     transaction_id UUID NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
     service_id UUID NOT NULL REFERENCES services(id) ON DELETE RESTRICT,
     price_at_sale NUMERIC(12,2) NOT NULL,
+    quantity INTEGER NOT NULL DEFAULT 1 CONSTRAINT chk_transaction_item_quantity CHECK (quantity > 0),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -400,7 +401,7 @@ BEGIN
 
         IF v_has_items THEN
             -- Sum up actual service prices from services table
-            SELECT COALESCE(SUM(s.harga_jual), 0.00) INTO v_items_subtotal
+            SELECT COALESCE(SUM(s.harga_jual * COALESCE(ti.quantity, 1)), 0.00) INTO v_items_subtotal
             FROM transaction_items ti
             JOIN services s ON ti.service_id = s.id
             WHERE ti.transaction_id = NEW.id;

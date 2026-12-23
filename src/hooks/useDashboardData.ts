@@ -127,7 +127,8 @@ export function useDashboardData(isOnline: boolean, userRole: string, isLoggedIn
           customer_id,
           payment_method,
           transaction_items (
-            service_id
+            service_id,
+            quantity
           )
         `)
         .eq('status', 'Done')
@@ -188,7 +189,7 @@ export function useDashboardData(isOnline: boolean, userRole: string, isLoggedIn
       todayTxs?.forEach((tx: any) => {
          tx.transaction_items?.forEach((item: any) => {
             if (item.service_id) {
-               serviceCounts[item.service_id] = (serviceCounts[item.service_id] || 0) + 1;
+               serviceCounts[item.service_id] = (serviceCounts[item.service_id] || 0) + (Number(item.quantity) || 1);
             }
          });
          
