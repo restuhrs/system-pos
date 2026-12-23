@@ -1,69 +1,143 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap');
 @import "tailwindcss";
 
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Token adaptif light-dark() untuk tema terang & gelap */
+  --bg-app: light-dark(#FAFAFA, #161D26);
+  --bg-surface: light-dark(#FFFFFF, #1E2733);
+  --bg-surface-subtle: light-dark(#F8FAFC, #25303E);
+  --bg-surface-hover: light-dark(#F1F5F9, #2D3A4A);
+  --bg-brand-soft: light-dark(#E3F5FE, rgba(56, 189, 248, 0.14));
+  --bg-brand-secondary: light-dark(#B9E7FE, rgba(56, 189, 248, 0.18));
+  --border-subtle: light-dark(#E2E8F0, #334155);
+  --border-brand-soft: light-dark(#B9E7FE, rgba(56, 189, 248, 0.28));
+  --text-strong: light-dark(#0C3B54, #E8F3FA);
+  --text-heading: light-dark(#006396, #7DD3FC);
+  --text-brand: light-dark(#0089CB, #5BBCEB);
+  --text-body: light-dark(#374E5B, #CBD5E1);
+  --text-muted: light-dark(#5C7380, #94A3B8);
+  --error-container-bg: light-dark(#FEE2E2, rgba(220, 38, 38, 0.20));
+  --bg-success-soft: light-dark(#EDF6F2, rgba(34, 197, 94, 0.14));
+  --text-success-ink: light-dark(#15803D, #86EFAC);
+  --border-success-soft: light-dark(#BBF7D0, rgba(34, 197, 94, 0.30));
+  --bg-warning-soft: light-dark(#FFFBEB, rgba(245, 158, 11, 0.14));
+  --text-warning-ink: light-dark(#92400E, #FCD34D);
+  --border-warning-soft: light-dark(#FDE68A, rgba(245, 158, 11, 0.30));
+  --bg-danger-soft: light-dark(#FFF1F2, rgba(244, 63, 94, 0.15));
+  --text-danger-ink: light-dark(#BE123C, #FDA4AF);
+  --border-danger-soft: light-dark(#FECDD3, rgba(244, 63, 94, 0.32));
+  --bg-purple-soft: light-dark(#F6F0FA, rgba(168, 85, 247, 0.15));
+  --text-purple-ink: light-dark(#581C87, #D8B4FE);
+  --border-purple-soft: light-dark(#E9D5FF, rgba(168, 85, 247, 0.32));
+  --scrollbar-thumb: light-dark(#B9E7FE, #334E63);
+  --scrollbar-track: light-dark(transparent, #161D26);
+
+  accent-color: #0089CB;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  
-  /* ═══════════════════════════════════════════════
-     CERULEAN SKY PALETTE (#0089CB / #B9E7FE)
-     ═══════════════════════════════════════════════ */
-  
+
   /* Core Brand */
-  --color-background: #F4FAFD;
-  --color-surface: #FFFFFF;
+  --color-background: var(--bg-app);
+  --color-surface: var(--bg-surface);
   --color-primary: #0089CB;          /* warna utama — CTA, active state, brand */
-  --color-secondary: #B9E7FE;        /* warna sekunder — soft highlight, border */
-  --color-accent: #B9E7FE;           /* soft sky blue — subtle highlights */
-  
+  --color-secondary: #B9E7FE;        /* warna sekunder — soft highlight, secondary CTA */
+  --color-accent: #B9E7FE;
+
   /* Semantic */
   --color-success: #16A34A;
   --color-warning: #D97706;
   --color-danger: #DC2626;
   --color-info: #0EA5E9;
-  
-  /* Surface system */
-  --color-border: #B9E7FE;
-  --color-on-background: #082433;
-  --color-surface-dim: #E3F5FE;
-  --color-surface-hover: #F0F9FE;
+
+  /* Surface & Text System */
+  --color-border: var(--border-subtle);
+  --color-on-background: var(--text-strong);
+  --color-on-surface-variant: var(--text-body);
+  --color-surface-dim: var(--bg-surface-subtle);
+  --color-surface-hover: var(--bg-surface-hover);
+  --color-surface-container: var(--bg-surface-subtle);
+  --color-surface-container-high: var(--bg-surface-hover);
+  --color-brand-soft: var(--bg-brand-soft);
+  --color-brand-secondary: var(--bg-brand-secondary);
+  --color-brand-text: var(--text-brand);
+  --color-border-brand-soft: var(--border-brand-soft);
+  --color-success-soft: var(--bg-success-soft);
+  --color-success-ink: var(--text-success-ink);
+  --color-success-border: var(--border-success-soft);
+  --color-warning-soft: var(--bg-warning-soft);
+  --color-warning-ink: var(--text-warning-ink);
+  --color-warning-border: var(--border-warning-soft);
+  --color-danger-soft: var(--bg-danger-soft);
+  --color-danger-ink: var(--text-danger-ink);
+  --color-danger-border: var(--border-danger-soft);
+  --color-purple-soft: var(--bg-purple-soft);
+  --color-purple-ink: var(--text-purple-ink);
+  --color-purple-border: var(--border-purple-soft);
+  --color-outline: var(--text-muted);
+  --color-outline-variant: var(--border-subtle);
   --color-error: #DC2626;
+  --color-error-container: var(--error-container-bg);
   --color-tertiary: #B9E7FE;
 
+  --color-ink: var(--text-strong);
+  --color-ink-accent: var(--text-heading);
+  --color-ink-body: var(--text-body);
+  --color-ink-muted: var(--text-muted);
+
   /* Sidebar specific */
-  --color-sidebar-bg: #FFFFFF;
-  --color-sidebar-active-bg: #E3F5FE;
-  --color-sidebar-active-text: #006396;
-  --color-sidebar-inactive-text: #6B7280;
-  
-  /* Shadows — cerulean-tinted */
-  --shadow-premium-sm: 0 2px 8px rgba(0, 137, 203, 0.06);
-  --shadow-premium-md: 0 8px 24px rgba(0, 137, 203, 0.10), 0 2px 6px rgba(0, 137, 203, 0.06);
-  --shadow-premium-lg: 0 16px 48px rgba(0, 137, 203, 0.14), 0 4px 12px rgba(0, 137, 203, 0.08);
-  --shadow-premium-pink: 0 4px 20px rgba(0, 137, 203, 0.30);
+  --color-sidebar-bg: var(--bg-surface);
+  --color-sidebar-active-bg: var(--bg-brand-soft);
+  --color-sidebar-active-text: var(--text-heading);
+  --color-sidebar-inactive-text: var(--text-muted);
+
+  /* Shadows — clean neutral */
+  --shadow-premium-sm: 0 2px 8px light-dark(rgba(15, 23, 42, 0.05), rgba(15, 23, 42, 0.25));
+  --shadow-premium-md: 0 8px 24px light-dark(rgba(15, 23, 42, 0.08), rgba(15, 23, 42, 0.32)), 0 2px 6px light-dark(rgba(15, 23, 42, 0.04), rgba(15, 23, 42, 0.20));
+  --shadow-premium-lg: 0 16px 48px light-dark(rgba(15, 23, 42, 0.12), rgba(15, 23, 42, 0.40)), 0 4px 12px light-dark(rgba(15, 23, 42, 0.06), rgba(15, 23, 42, 0.24));
+  --shadow-premium-pink: 0 4px 20px light-dark(rgba(15, 23, 42, 0.12), rgba(15, 23, 42, 0.32));
 }
 
-/* Custom Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+body {
+  background-color: var(--bg-app);
+  color: var(--text-strong);
 }
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: #B9E7FE;
-  border-radius: 10px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #0089CB;
+
+/* Custom Scrollbar Fallback */
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 10px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #0089CB;
+  }
 }
 
 .shadow-plum {
-  box-shadow: 0 4px 12px rgba(0, 137, 203, 0.10);
+  box-shadow: 0 4px 12px light-dark(rgba(15, 23, 42, 0.07), rgba(0, 0, 0, 0.35));
 }
 
 .shadow-wellness {
-  box-shadow: 0 4px 12px rgba(0, 137, 203, 0.10);
+  box-shadow: 0 4px 12px light-dark(rgba(15, 23, 42, 0.07), rgba(0, 0, 0, 0.35));
 }
 
 /* =========================================================================
@@ -80,7 +154,7 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   transition: all 0.2s ease;
-  box-shadow: 0 4px 14px rgba(0, 137, 203, 0.30);
+  box-shadow: 0 4px 14px light-dark(rgba(15, 23, 42, 0.12), rgba(0, 0, 0, 0.35));
   cursor: pointer;
   border: none;
   display: inline-flex;
@@ -90,13 +164,13 @@
 
 .btn-primary:hover {
   background-color: #006396;
-  box-shadow: 0 6px 20px rgba(0, 137, 203, 0.40);
+  box-shadow: 0 6px 20px light-dark(rgba(15, 23, 42, 0.16), rgba(0, 0, 0, 0.45));
   transform: translateY(-1px);
 }
 
 .btn-primary:active {
   transform: translateY(0);
-  box-shadow: 0 2px 8px rgba(0, 137, 203, 0.25);
+  box-shadow: 0 2px 8px light-dark(rgba(15, 23, 42, 0.10), rgba(0, 0, 0, 0.30));
 }
 
 .btn-primary:disabled {
@@ -107,13 +181,13 @@
 }
 
 .btn-secondary {
-  background-color: #B9E7FE;
-  color: #006396;
+  background-color: var(--bg-brand-secondary);
+  color: var(--text-heading);
   font-weight: 600;
   border-radius: 9999px;
   padding: 0.5rem 1.25rem;
   font-size: 0.75rem;
-  border: 1px solid #8CD5FB;
+  border: 1px solid var(--border-brand-soft);
   transition: all 0.2s ease;
   cursor: pointer;
   display: inline-flex;
@@ -122,7 +196,7 @@
 }
 
 .btn-secondary:hover {
-  background-color: #9BDDFD;
+  background-color: light-dark(#9BDDFD, rgba(185, 231, 254, 0.28));
   border-color: #0089CB;
 }
 
@@ -131,15 +205,15 @@
    ========================================================================= */
 
 .card-premium {
-  background: #FFFFFF;
+  background: var(--bg-surface);
   border-radius: 1rem;
-  border: 1px solid #B9E7FE;
-  box-shadow: 0 2px 8px rgba(0, 137, 203, 0.06);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 2px 8px light-dark(rgba(15, 23, 42, 0.05), rgba(0, 0, 0, 0.35));
   transition: box-shadow 0.2s ease, transform 0.2s ease;
 }
 
 .card-premium:hover {
-  box-shadow: 0 8px 24px rgba(0, 137, 203, 0.10);
+  box-shadow: 0 8px 24px light-dark(rgba(15, 23, 42, 0.08), rgba(0, 0, 0, 0.45));
   transform: translateY(-1px);
 }
 
@@ -147,13 +221,70 @@
 .input-focus:focus {
   outline: none;
   border-color: #0089CB;
-  box-shadow: 0 0 0 3px rgba(0, 137, 203, 0.12);
+  box-shadow: 0 0 0 3px rgba(0, 137, 203, 0.16);
+}
+
+/* THEME TRANSITION SYNCHRONIZATION */
+@keyframes theme-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Matikan transisi CSS per-elemen selama View Transition agar snapshot sebelum & sesudah serempak */
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition: none !important;
+}
+
+::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  animation: theme-fade-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  mix-blend-mode: normal;
+  z-index: 2;
+}
+
+/* Fallback untuk browser tanpa View Transitions API: samakan kurva & durasi transisi seluruh elemen */
+html.theme-fallback-transition *,
+html.theme-fallback-transition *::before,
+html.theme-fallback-transition *::after {
+  transition-property: background-color, color, border-color, outline-color, fill, stroke, box-shadow !important;
+  transition-duration: 280ms !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+  transition-delay: 0ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+
+  html.theme-fallback-transition *,
+  html.theme-fallback-transition *::before,
+  html.theme-fallback-transition *::after {
+    transition: none !important;
+  }
 }
 
 /* =========================================================================
    THERMAL PRINTING OPTIMIZATION (Audit 2.11)
    Membatasi lebar kertas 58mm dan menyembunyikan UI yang tidak relevan
    ========================================================================= */
+#thermal-receipt-area {
+  color-scheme: light;
+}
+
 @media print {
   body * {
     visibility: hidden;
@@ -165,7 +296,7 @@
     position: absolute;
     left: 0;
     top: 0;
-    width: 58mm; /* Optimasi ukuran kertas thermal standar salon */
+    width: 58mm; /* Optimasi ukuran kertas thermal standar kasir */
     max-width: 58mm;
     padding: 0;
     margin: 0;
