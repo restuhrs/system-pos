@@ -24,10 +24,13 @@ import {
   LogOut,
   Settings,
   Download,
-  Smartphone
+  Smartphone,
+  Sun,
+  Moon
 } from 'lucide-react';
 
 import Sidebar from './components/Sidebar';
+import goatLogo from './assets/goat-logo.jpeg';
 import POSTerminalView from './components/POSTerminalView';
 import LoginView from './components/LoginView';
 import UpdateNotificationBanner from './components/UpdateNotificationBanner';
@@ -43,6 +46,7 @@ const UserManagementView = lazy(() => import('./components/UserManagementView'))
 const QueueInspector = lazy(() => import('./components/QueueInspector'));
 
 import { useAuth } from './hooks/useAuth';
+import { useTheme } from './hooks/useTheme';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDashboardData } from './hooks/useDashboardData';
@@ -114,6 +118,7 @@ export default function App() {
   const checkActualConnectivity = (): boolean => navigator.onLine;
 
   const { isLoggedIn, isCheckingAuth, currentUser: authUser, handleLogin, handleLogout: authLogout } = useAuth(checkActualConnectivity);
+  const { isDark, toggleTheme } = useTheme();
   const { isInstallable, installed, showIOSPrompt, installApp } = usePWAInstall();
   const queryClient = useQueryClient();
   const [currentTab, setCurrentTab] = useState('pos');
@@ -193,7 +198,7 @@ export default function App() {
 
   const [notificationsCount, setNotificationsCount] = useState(1);
   const [notifications, setNotifications] = useState<string[]>([
-    'Selamat datang kembali di AuraDesk - Dashboard Siap Digunakan.'
+    'Selamat datang kembali di Goat Barber - Dashboard Siap Digunakan.'
   ]);
 
   // Network connection state reading from native browser API
@@ -399,7 +404,7 @@ export default function App() {
               patientName: customerData?.nama_lengkap || 'Walk-In Guest',
               startTime,
               endTime,
-              label: serviceData?.nama_layanan || 'Salon Treatment',
+              label: serviceData?.nama_layanan || 'Layanan Barber',
               status: a.status || 'Scheduled'
             };
           });
@@ -1265,12 +1270,12 @@ export default function App() {
       case 'appointments': return 'Board Jadwal - Appointments';
       case 'users': return 'User Management';
       case 'settings': return 'System Settings';
-      default: return 'Fenina Salon';
+      default: return 'Goat Barber';
     }
   };
 
   if (isCheckingAuth) {
-    return <div className="min-h-screen flex items-center justify-center bg-background text-primary font-bold">Verifikasi Sesi Login...</div>;
+    return <div className="min-h-screen flex items-center justify-center bg-background text-brand-text font-bold">Verifikasi Sesi Login...</div>;
   }
 
   if (!isLoggedIn) {
@@ -1302,7 +1307,7 @@ export default function App() {
       />
 
       {/* Main Content Workspace viewport */}
-      <main className={`${isMobile ? 'ml-0 pb-20' : 'ml-[260px]'} flex-1 flex flex-col h-screen bg-[#F4FAFD] relative z-0`}>
+      <main className={`${isMobile ? 'ml-0 pb-20' : 'ml-[260px]'} flex-1 flex flex-col h-screen bg-background relative z-0`}>
         
         {hardFailure && (
           <div className="bg-rose-700 text-white font-semibold text-xs px-10 py-3 flex items-center justify-between shadow-md select-none z-20">
@@ -1383,10 +1388,10 @@ export default function App() {
         )}
 
         {/* Unified Elegant TopNavBar Header */}
-        <header className="bg-white border-b border-[#B9E7FE] flex justify-between items-center px-10 h-16 w-full flex-shrink-0 z-10 transition-all shadow-sm">
-          <div className="flex items-center gap-4">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#0089CB] select-none font-mono">AuraDesk</span>
-            <div className="h-4 w-[1px] bg-[#B9E7FE]" />
+        <header className="bg-surface border-b border-border flex justify-between items-center px-4 md:px-10 h-16 w-full flex-shrink-0 z-10 transition-all shadow-sm">
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-bold uppercase tracking-widest text-brand-text select-none font-mono">Goat Barber</span>
+            <div className="h-4 w-[1px] bg-border" />
             <span className="text-xs font-semibold text-outline uppercase tracking-wider font-mono">Console View</span>
           </div>
 
@@ -1396,22 +1401,22 @@ export default function App() {
 
             {/* Dynamic Status Display alert */}
             {isOnline ? (
-              <div className="bg-green-50 text-green-700 font-bold text-[11px] px-3.5 py-1.5 rounded-full flex items-center gap-1.5 border border-green-200 select-none anim-fade-in font-mono">
+              <div className="bg-success-soft text-success-ink font-bold text-[11px] px-3.5 py-1.5 rounded-full flex items-center gap-1.5 border border-success-border select-none anim-fade-in font-mono">
                 <CheckCircle className="w-3.5 h-3.5" />
                 <span>Supabase Connected</span>
               </div>
             ) : (
-              <div className="bg-error-container text-[#0C3B54] font-semibold text-[11px] px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm border border-error/10 select-none anim-pulse font-mono">
-                <CloudOff className="w-3.5 h-3.5 text-error" />
+              <div className="bg-danger-soft text-danger-ink font-semibold text-[11px] px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm border border-danger-border select-none anim-pulse font-mono">
+                <CloudOff className="w-3.5 h-3.5" />
                 <span>{pendingSyncCount} Antrean Offline (IndexedDB)</span>
               </div>
             )}
 
             {/* User Session Badge — menampilkan nama & role dari Supabase Auth JWT */}
-            <div className="flex items-center gap-2 bg-surface-container px-3 py-1.5 rounded-lg border border-[#B9E7FE]/60">
-              <User className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+            <div className="flex items-center gap-2 bg-surface-container px-3 py-1.5 rounded-lg border border-border/60">
+              <User className="w-3.5 h-3.5 text-brand-text flex-shrink-0" />
               <div className="flex flex-col leading-none">
-                <span className="text-[11px] font-bold text-[#0C3B54] truncate max-w-[120px]">
+                <span className="text-[11px] font-bold text-ink truncate max-w-[120px]">
                   {currentUser.nama_lengkap || currentUser.email}
                 </span>
                 <span className="text-xs font-semibold text-outline font-mono uppercase tracking-wider">
@@ -1421,9 +1426,18 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-1.5 border-l border-outline-variant/60 pl-4">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="text-on-surface-variant hover:text-brand-text transition-colors hover:bg-surface-container-high p-2 rounded-full cursor-pointer"
+                title={isDark ? 'Ubah ke tema terang' : 'Ubah ke tema gelap'}
+                aria-label={isDark ? 'Ubah ke tema terang' : 'Ubah ke tema gelap'}
+              >
+                {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </button>
               <button 
                 onClick={() => setNotificationsCount(0)}
-                className="text-on-surface-variant hover:text-primary transition-colors hover:bg-surface-container-high p-2 rounded-full relative cursor-pointer"
+                className="text-on-surface-variant hover:text-brand-text transition-colors hover:bg-surface-container-high p-2 rounded-full relative cursor-pointer"
                 title="Notifications Log"
               >
                 <Bell className="w-4 h-4" />
@@ -1440,9 +1454,9 @@ export default function App() {
           
           {/* Notifications Panel overlay when new messages arrive */}
           {notificationsCount > 0 && (
-            <div className="mb-6 bg-white border-l-4 border-primary rounded-r-xl p-4 shadow-sm anim-fade-in space-y-1">
+            <div className="mb-6 bg-surface border-l-4 border-primary rounded-r-xl p-4 shadow-sm anim-fade-in space-y-1">
               <div className="flex justify-between items-center pb-1">
-                <span className="text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-1">
+                <span className="text-xs font-bold uppercase tracking-wider text-brand-text flex items-center gap-1">
                   <Bell className="w-3.5 h-3.5" />
                   Notifikasi Sistem Terkini
                 </span>
@@ -1482,13 +1496,13 @@ export default function App() {
                 />
               </Suspense>
             ) : (
-              <div className="bg-white border border-[#B9E7FE] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
-                <Lock className="w-12 h-12 text-[#0089CB] mx-auto" />
-                <h3 className="text-base font-semibold text-[#0C3B54]">Akses Dashboard Dibatasi</h3>
+              <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
+                <Lock className="w-12 h-12 text-brand-text mx-auto" />
+                <h3 className="text-base font-semibold text-ink">Akses Dashboard Dibatasi</h3>
                 <p className="text-sm text-on-surface-variant leading-relaxed font-normal">
                   Sesuai kebijakan keamanan Row-Level Security (RLS) di database Supabase cloud, staf berstatus <strong className="font-semibold">Terapis</strong> tidak diizinkan membaca data finansial atau analitik transaksi bulanan.
                 </p>
-                <p className="text-xs text-primary font-mono bg-secondary-container py-1.5 px-3 rounded-lg inline-block">
+                <p className="text-xs text-ink-accent font-mono bg-brand-soft border border-border-brand-soft py-1.5 px-3 rounded-lg inline-block">
                   POLICY "get_current_user_role() = 'Owner/Manager'"
                 </p>
               </div>
@@ -1511,9 +1525,9 @@ export default function App() {
                 offlineQueue={offlineQueue}
               />
             ) : (
-              <div className="bg-white border border-[#B9E7FE] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
-                <Lock className="w-12 h-12 text-[#0089CB] mx-auto" />
-                <h3 className="text-base font-semibold text-[#0C3B54]">Terminal Kasir (POS) Terkunci</h3>
+              <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
+                <Lock className="w-12 h-12 text-brand-text mx-auto" />
+                <h3 className="text-base font-semibold text-ink">Terminal Kasir (POS) Terkunci</h3>
                 <p className="text-sm text-on-surface-variant leading-relaxed font-normal">
                   Hanya staf dengan peran <strong className="font-semibold">Owner/Manager</strong> atau <strong className="font-semibold">Kasir/Front Desk</strong> yang diijinkan untuk mengoperasikan kasir dan memisahkan transaksi.
                 </p>
@@ -1539,7 +1553,7 @@ export default function App() {
  
           {currentTab === 'catalog' && (
             <Suspense fallback={
-              <div className="bg-white border border-[#B9E7FE] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
+              <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
                 <div className="w-8 h-8 border-4 border-[#0089CB] border-t-transparent rounded-full animate-spin mx-auto" />
                 <p className="text-xs text-on-surface-variant font-semibold">Memuat Layanan...</p>
               </div>
@@ -1555,7 +1569,7 @@ export default function App() {
  
           {currentTab === 'appointments' && (
             <Suspense fallback={
-              <div className="bg-white border border-[#B9E7FE] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
+              <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
                 <div className="w-8 h-8 border-4 border-[#0089CB] border-t-transparent rounded-full animate-spin mx-auto" />
                 <p className="text-xs text-on-surface-variant font-semibold">Memuat Jadwal Booking...</p>
               </div>
@@ -1576,7 +1590,7 @@ export default function App() {
           {currentTab === 'users' && (
             userRole === 'Owner/Manager' ? (
               <Suspense fallback={
-                <div className="bg-white border border-[#B9E7FE] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
+                <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
                   <div className="w-8 h-8 border-4 border-[#0089CB] border-t-transparent rounded-full animate-spin mx-auto" />
                   <p className="text-xs text-on-surface-variant font-semibold">Memuat Manajemen Staf...</p>
                 </div>
@@ -1589,9 +1603,9 @@ export default function App() {
                 />
               </Suspense>
             ) : (
-              <div className="bg-white border border-[#B9E7FE] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
-                <Lock className="w-12 h-12 text-[#0089CB] mx-auto" />
-                <h3 className="text-base font-semibold text-[#0C3B54]">Akses Dibatasi</h3>
+              <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
+                <Lock className="w-12 h-12 text-brand-text mx-auto" />
+                <h3 className="text-base font-semibold text-ink">Akses Dibatasi</h3>
                 <p className="text-sm text-on-surface-variant leading-relaxed font-normal">
                   Hanya pengguna dengan peran <strong className="font-semibold">Owner/Manager</strong> yang diizinkan untuk mengelola akun staff.
                 </p>
@@ -1602,29 +1616,29 @@ export default function App() {
           {currentTab === 'settings' && (
             <div className="space-y-6 max-w-3xl anim-fade-in" id="settings-tab">
               <div className="border-b border-outline-variant pb-4">
-                <h2 className="text-xl font-bold text-[#0C3B54] font-display flex items-center gap-2">
-                  <Sliders className="w-5 h-5 text-primary" />
+                <h2 className="text-xl font-bold text-ink font-display flex items-center gap-2">
+                  <Sliders className="w-5 h-5 text-brand-text" />
                   System Settings
                 </h2>
-                <p className="text-xs font-medium text-[#5C7380] mt-1">Configure offline preferences, view local IndexedDB queues, and inspect Supabase trigger configurations.</p>
+                <p className="text-xs font-medium text-ink-muted mt-1">Configure offline preferences, view local IndexedDB queues, and inspect Supabase trigger configurations.</p>
               </div>
 
               {/* Network, Role and General System state card */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 
-                <div className="bg-white border border-[#B9E7FE] rounded-xl p-6 shadow-sm space-y-4">
-                  <h3 className="text-sm font-semibold text-[#0C3B54]">Status Sinkronisasi Lokal</h3>
+                <div className="bg-surface border border-border rounded-xl p-6 shadow-sm space-y-4">
+                  <h3 className="text-sm font-semibold text-ink">Status Sinkronisasi Lokal</h3>
                   
                   <div className="flex justify-between items-center p-3 bg-surface-container rounded-lg border border-outline-variant/50">
                     <span className="text-xs font-semibold">Status Jaringan:</span>
-                    <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${isOnline ? 'bg-green-100 text-green-700' : 'bg-rose-100 text-rose-700'}`}>
+                    <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${isOnline ? 'bg-success-soft text-success-ink border-success-border' : 'bg-danger-soft text-danger-ink border-danger-border'}`}>
                       {isOnline ? 'ONLINE (Direct)' : 'OFFLINE (Queued)'}
                     </span>
                   </div>
 
                   <div className="flex justify-between items-center p-3 bg-surface-container rounded-lg border border-outline-variant/50">
                     <span className="text-xs font-semibold">Antrean Mutasi Terenkripsi:</span>
-                    <span className="text-xs font-bold text-[#0C3B54]">{pendingSyncCount} Record</span>
+                    <span className="text-xs font-bold text-ink">{pendingSyncCount} Record</span>
                   </div>
 
                   <div className="flex justify-between items-center p-3 bg-surface-container rounded-lg border border-outline-variant/50">
@@ -1642,16 +1656,16 @@ export default function App() {
                   )}
                 </div>
 
-                <div className="bg-white border border-[#B9E7FE] rounded-xl p-6 shadow-sm space-y-4 flex flex-col justify-between">
+                <div className="bg-surface border border-border rounded-xl p-6 shadow-sm space-y-4 flex flex-col justify-between">
                   <div>
-                    <h3 className="text-sm font-semibold text-[#0C3B54]">Kategori Keanggotaan (Loyalty Tiers)</h3>
+                    <h3 className="text-sm font-semibold text-ink">Kategori Keanggotaan (Loyalty Tiers)</h3>
                     <p className="text-sm text-on-surface-variant leading-relaxed mt-2 font-normal">
                       Otomatisasi dijalankan di server Supabase via database trigger dari tabel <code>transactions</code> ketika berstatus **'Done'**:
                     </p>
                     <ul className="text-sm mt-3 space-y-2 list-disc list-inside font-normal text-on-surface-variant">
-                      <li><strong className="font-semibold text-[#0C3B54]">Silver:</strong> Default tanpa minimal kriteria</li>
-                      <li><strong className="font-semibold text-[#0089CB]">Gold:</strong> Belanja &gt; Rp 2.000.000 ATAU &gt; 10 kunjungan</li>
-                      <li><strong className="font-semibold text-zinc-900">Platinum:</strong> Belanja &gt; Rp 5.000.000 ATAU &gt; 25 kunjungan</li>
+                      <li><strong className="font-semibold text-ink">Silver:</strong> Default tanpa minimal kriteria</li>
+                      <li><strong className="font-semibold text-brand-text">Gold:</strong> Belanja &gt; Rp 2.000.000 ATAU &gt; 10 kunjungan</li>
+                      <li><strong className="font-semibold text-ink">Platinum:</strong> Belanja &gt; Rp 5.000.000 ATAU &gt; 25 kunjungan</li>
                     </ul>
                   </div>
 
@@ -1665,58 +1679,58 @@ export default function App() {
               </div>
 
               {/* Kartu Integrasi PWA */}
-              <div className="bg-white border border-[#B9E7FE] rounded-xl p-6 shadow-sm space-y-4">
+              <div className="bg-surface border border-border rounded-xl p-6 shadow-sm space-y-4">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-[#E3F5FE] flex items-center justify-center border border-[#B9E7FE]">
-                    <Download className="w-4 h-4 text-[#0089CB]" />
+                  <div className="w-8 h-8 rounded-lg bg-brand-soft flex items-center justify-center border border-border-brand-soft">
+                    <Download className="w-4 h-4 text-ink-accent" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-semibold text-[#0C3B54]">Aplikasi Native Desktop &amp; Mobile (PWA)</h3>
-                    <p className="text-[11px] font-medium text-[#5C7380] mt-0.5">Jalankan AuraDesk langsung dari layar utama untuk kemudahan akses offline.</p>
+                    <h3 className="text-sm font-semibold text-ink">Aplikasi Native Desktop &amp; Mobile (PWA)</h3>
+                    <p className="text-[11px] font-medium text-ink-muted mt-0.5">Jalankan Goat Barber langsung dari layar utama untuk kemudahan akses offline.</p>
                   </div>
                 </div>
 
                 {installed ? (
-                  <div className="bg-green-50 border border-green-200 rounded-xl p-4 flex items-start gap-3">
-                    <CheckCircle className="w-5 h-5 text-green-600 mt-0.5 flex-shrink-0" />
+                  <div className="bg-success-soft border border-success-border rounded-xl p-4 flex items-start gap-3">
+                    <CheckCircle className="w-5 h-5 text-success-ink mt-0.5 flex-shrink-0" />
                     <div>
-                      <h4 className="text-xs font-bold text-green-800">Aplikasi Terpasang (Standalone Mode)</h4>
-                      <p className="text-xs font-normal text-green-700 mt-1 leading-relaxed">
-                        AuraDesk saat ini berjalan sebagai aplikasi native terinstal. Anda mendapatkan performa optimal dan perlindungan sinkronisasi data offline terbaik.
+                      <h4 className="text-xs font-bold text-success-ink">Aplikasi Terpasang (Standalone Mode)</h4>
+                      <p className="text-xs font-normal text-success-ink/90 mt-1 leading-relaxed">
+                        Goat Barber saat ini berjalan sebagai aplikasi native terinstal. Anda mendapatkan performa optimal dan perlindungan sinkronisasi data offline terbaik.
                       </p>
                     </div>
                   </div>
                 ) : isInstallable ? (
-                  <div className="border border-[#B9E7FE] bg-[#F0F9FE] rounded-xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                  <div className="border border-border bg-surface-dim rounded-xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div className="space-y-1">
-                      <h4 className="text-xs font-bold text-[#006396]">Aplikasi Siap Diunduh</h4>
+                      <h4 className="text-xs font-bold text-ink-accent">Aplikasi Siap Diunduh</h4>
                       <p className="text-xs font-normal text-on-surface-variant leading-relaxed max-w-lg">
-                        Unduh AuraDesk untuk mendapatkan shortcut di desktop komputer atau handphone Anda. Nikmati transisi layar lebih cepat dan keandalan data 100% offline.
+                        Unduh Goat Barber untuk mendapatkan shortcut di desktop komputer atau handphone Anda. Nikmati transisi layar lebih cepat dan keandalan data 100% offline.
                       </p>
                     </div>
                     <button 
                       onClick={installApp}
-                      className="bg-[#0089CB] text-white hover:bg-[#006396] font-bold text-xs px-5 py-3 rounded-xl transition-all shadow-[0_4px_14px_rgba(0,137,203,0.20)] hover:shadow-[0_6px_20px_rgba(0,137,203,0.30)] flex items-center gap-2 cursor-pointer flex-shrink-0 self-stretch sm:self-auto justify-center"
+                      className="bg-[#0089CB] text-white hover:bg-[#006396] font-bold text-xs px-5 py-3 rounded-xl transition-all shadow-[0_4px_14px_rgba(15,23,42,0.10)] hover:shadow-[0_6px_20px_rgba(15,23,42,0.14)] flex items-center gap-2 cursor-pointer flex-shrink-0 self-stretch sm:self-auto justify-center"
                     >
                       <Download className="w-4 h-4" />
                       Pasang Aplikasi
                     </button>
                   </div>
                 ) : showIOSPrompt ? (
-                  <div className="border border-[#B9E7FE] bg-[#F0F9FE] rounded-xl p-4 space-y-3">
+                  <div className="border border-border bg-surface-dim rounded-xl p-4 space-y-3">
                     <div className="flex items-center gap-2">
-                      <Smartphone className="w-4 h-4 text-[#0089CB]" />
-                      <h4 className="text-xs font-bold text-[#006396]">Petunjuk Instalasi untuk iOS Safari (iPhone / iPad)</h4>
+                      <Smartphone className="w-4 h-4 text-brand-text" />
+                      <h4 className="text-xs font-bold text-ink-accent">Petunjuk Instalasi untuk iOS Safari (iPhone / iPad)</h4>
                     </div>
                     <p className="text-xs font-normal text-on-surface-variant leading-relaxed">
-                      Browser iOS Safari tidak mendukung unduhan otomatis sekali klik. Silakan ikuti langkah manual berikut untuk memasang AuraDesk:
+                      Browser iOS Safari tidak mendukung unduhan otomatis sekali klik. Silakan ikuti langkah manual berikut untuk memasang Goat Barber:
                     </p>
                     <ol className="text-xs font-normal text-on-surface-variant space-y-2 pl-4 list-decimal leading-relaxed">
                       <li>
-                        Ketuk tombol <strong>Bagikan (Share)</strong> <span className="bg-zinc-100 px-1.5 py-0.5 rounded border border-zinc-200 text-[10px] font-mono">📥</span> atau <span className="bg-zinc-100 px-1.5 py-0.5 rounded border border-zinc-200 text-[10px] font-mono">⎋</span> di bar bawah Safari Anda.
+                        Ketuk tombol <strong>Bagikan (Share)</strong> <span className="bg-surface-hover px-1.5 py-0.5 rounded border border-border text-[10px] font-mono">📥</span> atau <span className="bg-surface-hover px-1.5 py-0.5 rounded border border-border text-[10px] font-mono">⎋</span> di bar bawah Safari Anda.
                       </li>
                       <li>
-                        Gulir menu bagikan ke bawah, pilih opsi <strong>"Tambahkan ke Layar Utama" (Add to Home Screen)</strong> <span className="bg-zinc-100 px-1.5 py-0.5 rounded border border-zinc-200 text-[10px] font-mono">＋</span>.
+                        Gulir menu bagikan ke bawah, pilih opsi <strong>"Tambahkan ke Layar Utama" (Add to Home Screen)</strong> <span className="bg-surface-hover px-1.5 py-0.5 rounded border border-border text-[10px] font-mono">＋</span>.
                       </li>
                       <li>
                         Ketuk tombol <strong>"Tambah" (Add)</strong> di sudut kanan atas layar untuk mengonfirmasi.
@@ -1724,12 +1738,12 @@ export default function App() {
                     </ol>
                   </div>
                 ) : (
-                  <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-4 flex items-start gap-3">
-                    <Info className="w-5 h-5 text-zinc-500 mt-0.5 flex-shrink-0" />
+                  <div className="bg-surface-dim border border-border rounded-xl p-4 flex items-start gap-3">
+                    <Info className="w-5 h-5 text-ink-muted mt-0.5 flex-shrink-0" />
                     <div>
-                      <h4 className="text-xs font-bold text-zinc-700">PWA Didukung oleh Browser Anda</h4>
-                      <p className="text-xs font-normal text-zinc-600 mt-1 leading-relaxed">
-                        Aplikasi PWA dapat berjalan optimal di browser modern seperti Google Chrome, Microsoft Edge, Safari, dan Opera. Pastikan Anda menggunakan salah satu browser tersebut untuk memasang AuraDesk sebagai aplikasi standalone.
+                      <h4 className="text-xs font-bold text-ink-body">PWA Didukung oleh Browser Anda</h4>
+                      <p className="text-xs font-normal text-ink-body mt-1 leading-relaxed">
+                        Aplikasi PWA dapat berjalan optimal di browser modern seperti Google Chrome, Microsoft Edge, Safari, dan Opera. Pastikan Anda menggunakan salah satu browser tersebut untuk memasang Goat Barber sebagai aplikasi standalone.
                       </p>
                     </div>
                   </div>
@@ -1738,7 +1752,7 @@ export default function App() {
 
               {/* Detailed IndexedDB Queue Inspector Dashboard */}
               <Suspense fallback={
-                <div className="bg-white border border-[#B9E7FE] rounded-xl p-8 text-center space-y-4 shadow-md">
+                <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-4 shadow-md">
                   <div className="w-8 h-8 border-4 border-[#0089CB] border-t-transparent rounded-full animate-spin mx-auto" />
                   <p className="text-xs text-on-surface-variant font-semibold">Memuat Telemetri &amp; Antrean...</p>
                 </div>
@@ -1747,9 +1761,9 @@ export default function App() {
               </Suspense>
 
               {/* Developer walkthrough hints */}
-              <div className="bg-white border border-[#B9E7FE] rounded-xl p-6 shadow-sm space-y-3">
-                <div className="flex items-center gap-1.5 text-primary">
-                  <Info className="w-4 h-4 text-[#0089CB]" />
+              <div className="bg-surface border border-border rounded-xl p-6 shadow-sm space-y-3">
+                <div className="flex items-center gap-1.5 text-brand-text">
+                  <Info className="w-4 h-4 text-brand-text" />
                   <span className="font-semibold text-xs uppercase tracking-wide">Developer &amp; QA Walkthrough Guide:</span>
                 </div>
                 <div className="text-sm font-normal text-on-surface-variant leading-relaxed space-y-1">
@@ -1770,14 +1784,14 @@ export default function App() {
       {isReceiptModalOpen && activeReceiptUrl && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-[#0D2430]/60 backdrop-blur-sm" onClick={() => setIsReceiptModalOpen(false)} />
-          <div className="relative bg-white border border-[#B9E7FE] max-w-lg w-full rounded-2xl p-6 shadow-2xl overflow-hidden anim-zoom-in">
-            <div className="flex justify-between items-center pb-3 border-b border-[#B9E7FE]/60">
-              <h3 className="text-sm font-semibold text-[#0C3B54] uppercase tracking-wider font-display">Bukti Pembayaran Terverifikasi</h3>
-              <button onClick={() => setIsReceiptModalOpen(false)} className="text-zinc-400 hover:text-zinc-600 font-bold">
+          <div className="relative bg-surface border border-border max-w-lg w-full rounded-2xl p-6 shadow-2xl overflow-hidden anim-zoom-in">
+            <div className="flex justify-between items-center pb-3 border-b border-border/60">
+              <h3 className="text-sm font-semibold text-ink uppercase tracking-wider font-display">Bukti Pembayaran Terverifikasi</h3>
+              <button onClick={() => setIsReceiptModalOpen(false)} className="text-ink-muted hover:text-ink-body font-bold">
                 ✕
               </button>
             </div>
-            <div className="mt-4 border border-outline-variant bg-slate-50 rounded-xl overflow-hidden max-h-[60vh] flex items-center justify-center">
+            <div className="mt-4 border border-outline-variant bg-surface-dim rounded-xl overflow-hidden max-h-[60vh] flex items-center justify-center">
               <img src={activeReceiptUrl} alt="Secure Receipt" className="object-contain w-full h-full max-h-[50vh]" referrerPolicy="no-referrer" />
             </div>
             <div className="mt-4 flex justify-between items-center text-xs text-on-surface-variant font-medium">
@@ -1793,31 +1807,31 @@ export default function App() {
         </div>
       )}
       {isMobile && (
-        <div className="fixed bottom-0 left-0 right-0 h-16 bg-white border-t border-[#B9E7FE] flex justify-around items-center z-40 shadow-lg px-2">
+        <div className="fixed bottom-0 left-0 right-0 h-16 bg-surface border-t border-border flex justify-around items-center z-40 shadow-lg px-2">
           <button 
             onClick={() => { setCurrentTab('pos'); setIsMobileMenuOpen(false); }}
-            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'pos' && !isMobileMenuOpen ? 'text-[#006396] font-bold' : 'text-gray-400'}`}
+            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'pos' && !isMobileMenuOpen ? 'text-ink-accent font-bold' : 'text-ink-muted'}`}
           >
             <ShoppingBag className="w-5 h-5" />
             <span className="text-[10px] mt-0.5">Terminal POS</span>
           </button>
           <button 
             onClick={() => { setCurrentTab('appointments'); setIsMobileMenuOpen(false); }}
-            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'appointments' && !isMobileMenuOpen ? 'text-[#006396] font-bold' : 'text-gray-400'}`}
+            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'appointments' && !isMobileMenuOpen ? 'text-ink-accent font-bold' : 'text-ink-muted'}`}
           >
             <Calendar className="w-5 h-5" />
             <span className="text-[10px] mt-0.5">Janji Temu</span>
           </button>
           <button 
             onClick={() => { setCurrentTab('customers'); setIsMobileMenuOpen(false); }}
-            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'customers' && !isMobileMenuOpen ? 'text-[#006396] font-bold' : 'text-gray-400'}`}
+            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'customers' && !isMobileMenuOpen ? 'text-ink-accent font-bold' : 'text-ink-muted'}`}
           >
             <Users className="w-5 h-5" />
             <span className="text-[10px] mt-0.5">Pelanggan</span>
           </button>
           <button 
             onClick={() => setIsMobileMenuOpen(true)}
-            className={`flex flex-col items-center justify-center flex-1 py-1 ${isMobileMenuOpen ? 'text-[#006396] font-bold' : 'text-gray-400'}`}
+            className={`flex flex-col items-center justify-center flex-1 py-1 ${isMobileMenuOpen ? 'text-ink-accent font-bold' : 'text-ink-muted'}`}
           >
             <Menu className="w-5 h-5" />
             <span className="text-[10px] mt-0.5">Lainnya</span>
@@ -1829,57 +1843,60 @@ export default function App() {
       {isMobile && isMobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 backdrop-blur-xs">
           <div className="absolute inset-0" onClick={() => setIsMobileMenuOpen(false)} />
-          <div className="relative bg-white rounded-t-3xl p-6 shadow-2xl max-h-[70vh] overflow-y-auto space-y-5">
-            <div className="flex justify-between items-center pb-2 border-b border-[#B9E7FE]">
-              <h3 className="text-sm font-bold text-[#0C3B54] uppercase tracking-wider">AuraDesk Menu</h3>
-              <button onClick={() => setIsMobileMenuOpen(false)} className="text-zinc-400 hover:text-zinc-600 font-bold p-1">✕</button>
+          <div className="relative bg-surface rounded-t-3xl p-6 shadow-2xl max-h-[70vh] overflow-y-auto space-y-5">
+            <div className="flex justify-between items-center pb-2 border-b border-border">
+              <div className="flex items-center gap-2.5">
+                <img src={goatLogo} alt="Goat Barber" className="w-7 h-7 rounded-lg object-contain bg-surface border border-border p-0.5" />
+                <h3 className="text-sm font-bold text-ink uppercase tracking-wider">Goat Barber Menu</h3>
+              </div>
+              <button onClick={() => setIsMobileMenuOpen(false)} className="text-ink-muted hover:text-ink-body font-bold p-1">✕</button>
             </div>
             <div className="grid grid-cols-2 gap-3 text-xs">
               {userRole === 'Owner/Manager' && (
                 <button 
                   onClick={() => { setCurrentTab('dashboard'); setIsMobileMenuOpen(false); }}
-                  className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'dashboard' ? 'bg-[#E3F5FE] border-[#B9E7FE] text-[#006396] font-bold' : 'border-zinc-100 text-zinc-600 hover:bg-zinc-50'}`}
+                  className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'dashboard' ? 'bg-brand-soft border-border-brand-soft text-ink-accent font-bold' : 'border-border text-ink-body hover:bg-surface-dim'}`}
                 >
-                  <LayoutDashboard className="w-4 h-4 text-[#0089CB]" />
+                  <LayoutDashboard className="w-4 h-4 text-brand-text" />
                   <span>Dashboard</span>
                 </button>
               )}
               <button 
                 onClick={() => { setCurrentTab('catalog'); setIsMobileMenuOpen(false); }}
-                className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'catalog' ? 'bg-[#E3F5FE] border-[#B9E7FE] text-[#006396] font-bold' : 'border-zinc-100 text-zinc-600 hover:bg-zinc-50'}`}
+                className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'catalog' ? 'bg-brand-soft border-border-brand-soft text-ink-accent font-bold' : 'border-border text-ink-body hover:bg-surface-dim'}`}
               >
-                <Bookmark className="w-4 h-4 text-[#0089CB]" />
+                <Bookmark className="w-4 h-4 text-brand-text" />
                 <span>Katalog Layanan</span>
               </button>
               {userRole === 'Owner/Manager' && (
                 <button 
                   onClick={() => { setCurrentTab('users'); setIsMobileMenuOpen(false); }}
-                  className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'users' ? 'bg-[#E3F5FE] border-[#B9E7FE] text-[#006396] font-bold' : 'border-zinc-100 text-zinc-600 hover:bg-zinc-50'}`}
+                  className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'users' ? 'bg-brand-soft border-border-brand-soft text-ink-accent font-bold' : 'border-border text-ink-body hover:bg-surface-dim'}`}
                 >
-                  <Users className="w-4 h-4 text-[#0089CB]" />
+                  <Users className="w-4 h-4 text-brand-text" />
                   <span>Manajemen Staf</span>
                 </button>
               )}
               <button 
                 onClick={() => { setCurrentTab('settings'); setIsMobileMenuOpen(false); }}
-                className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'settings' ? 'bg-[#E3F5FE] border-[#B9E7FE] text-[#006396] font-bold' : 'border-zinc-100 text-zinc-600 hover:bg-zinc-50'}`}
+                className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'settings' ? 'bg-brand-soft border-border-brand-soft text-ink-accent font-bold' : 'border-border text-ink-body hover:bg-surface-dim'}`}
               >
-                <Settings className="w-4 h-4 text-[#0089CB]" />
+                <Settings className="w-4 h-4 text-brand-text" />
                 <span>Pengaturan</span>
               </button>
             </div>
 
-            <div className="border-t border-[#B9E7FE] pt-4 flex flex-col gap-3.5">
-              <div className="flex items-center gap-3 bg-[#F0F9FE] p-3 rounded-2xl border border-[#B9E7FE]">
+            <div className="border-t border-border pt-4 flex flex-col gap-3.5">
+              <div className="flex items-center gap-3 bg-surface-dim p-3 rounded-2xl border border-border">
                 <div className="w-8 h-8 rounded-lg bg-[#0089CB] flex items-center justify-center text-white"><User className="w-4 h-4" /></div>
                 <div>
-                  <span className="text-xs font-bold text-[#006396] block leading-tight">{currentUser.nama_lengkap}</span>
-                  <span className="text-[9px] font-bold text-gray-400 block uppercase mt-0.5">{userRole}</span>
+                  <span className="text-xs font-bold text-ink-accent block leading-tight">{currentUser.nama_lengkap}</span>
+                  <span className="text-[9px] font-bold text-ink-muted block uppercase mt-0.5">{userRole}</span>
                 </div>
               </div>
               <button 
                 onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }}
-                className="w-full py-3 bg-rose-50 text-rose-600 hover:bg-rose-100 font-bold rounded-2xl text-xs flex justify-center items-center gap-2"
+                className="w-full py-3 bg-danger-soft text-danger-ink border border-danger-border hover:opacity-90 font-bold rounded-2xl text-xs flex justify-center items-center gap-2 cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
                 Keluar Sistem

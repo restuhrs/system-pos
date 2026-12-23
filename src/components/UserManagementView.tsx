@@ -251,10 +251,10 @@ export default function UserManagementView({
   return (
     <div className="space-y-6 font-sans" id="user-management-view">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white rounded-2xl p-5 shadow-premium-sm border border-[#CBEBFD]">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-surface rounded-2xl p-5 shadow-premium-sm border border-border">
         <div>
-          <h2 className="text-lg font-bold text-[#0C3B54] tracking-tight">User Management &amp; Roles</h2>
-          <p className="text-[11px] text-zinc-500 font-medium mt-0.5">Create staff accounts, allocate RBAC permissions, and manage terminal operators.</p>
+          <h2 className="text-lg font-bold text-ink tracking-tight">User Management &amp; Roles</h2>
+          <p className="text-[11px] text-ink-muted font-medium mt-0.5">Create staff accounts, allocate RBAC permissions, and manage terminal operators.</p>
         </div>
         <button 
           onClick={() => {
@@ -276,7 +276,7 @@ export default function UserManagementView({
       </div>
 
       {/* Tabs selection */}
-      <div className="flex gap-2 border-b border-[#CBEBFD] pb-px">
+      <div className="flex gap-2 border-b border-border pb-px">
         <button
           onClick={() => {
             setErrorMsg(null);
@@ -285,8 +285,8 @@ export default function UserManagementView({
           }}
           className={`pb-2.5 px-4 text-xs font-bold border-b-2 transition-all cursor-pointer ${
             activeTab === 'staff'
-              ? 'border-[#0089CB] text-[#0089CB]'
-              : 'border-transparent text-zinc-500 hover:text-[#0C3B54]'
+              ? 'border-[#0089CB] text-brand-text'
+              : 'border-transparent text-ink-muted hover:text-ink'
           }`}
         >
           Akun Staff System
@@ -299,37 +299,37 @@ export default function UserManagementView({
           }}
           className={`pb-2.5 px-4 text-xs font-bold border-b-2 transition-all cursor-pointer ${
             activeTab === 'therapists'
-              ? 'border-[#0089CB] text-[#0089CB]'
-              : 'border-transparent text-zinc-500 hover:text-[#0C3B54]'
+              ? 'border-[#0089CB] text-brand-text'
+              : 'border-transparent text-ink-muted hover:text-ink'
           }`}
         >
-          Daftar Terapis Salon
+          Daftar Terapis / Barber
         </button>
       </div>
 
       {/* Success/Error Alerts */}
       {successMsg && (
-        <div className="bg-[#EDF6F2] border border-[#C2DDD0] rounded-xl p-4 flex items-start gap-3 text-xs font-bold text-[#244A3A] animate-fade-in">
-          <CheckCircle className="w-4.5 h-4.5 text-emerald-600 flex-shrink-0 mt-0.5" />
+        <div className="bg-success-soft border border-success-border rounded-xl p-4 flex items-start gap-3 text-xs font-bold text-success-ink animate-fade-in">
+          <CheckCircle className="w-4.5 h-4.5 text-success-ink flex-shrink-0 mt-0.5" />
           <p>{successMsg}</p>
         </div>
       )}
 
       {errorMsg && (
-        <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 flex items-start gap-3 text-xs font-bold text-rose-950 animate-fade-in">
-          <AlertCircle className="w-4.5 h-4.5 text-rose-600 flex-shrink-0 mt-0.5" />
+        <div className="bg-danger-soft border border-danger-border rounded-xl p-4 flex items-start gap-3 text-xs font-bold text-danger-ink animate-fade-in">
+          <AlertCircle className="w-4.5 h-4.5 text-danger-ink flex-shrink-0 mt-0.5" />
           <p>{errorMsg}</p>
         </div>
       )}
 
       {/* Main Table Card */}
-      <div className="bg-white border border-[#CBEBFD] rounded-2xl shadow-premium-md overflow-hidden">
+      <div className="bg-surface border border-border rounded-2xl shadow-premium-md overflow-hidden">
         {activeTab === 'staff' ? (
           <>
             {/* Search Toolbar */}
-            <div className="p-4 border-b border-[#CBEBFD] bg-[#F0F9FE]/20 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="p-4 border-b border-border bg-surface-dim/20 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <div className="relative w-full max-w-sm">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#0089CB]">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-text">
                   <Search className="w-3.5 h-3.5" />
                 </span>
                 <input 
@@ -337,10 +337,10 @@ export default function UserManagementView({
                   placeholder="Cari staff berdasarkan nama, username, email..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full bg-white border border-[#CBEBFD] rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-[#0C3B54] focus:outline-none focus:border-[#0089CB] placeholder:text-zinc-350"
+                  className="w-full bg-surface border border-border rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-ink focus:outline-none focus:border-[#0089CB] placeholder:text-ink-muted/60"
                 />
               </div>
-              <span className="text-[10px] font-bold text-[#0C3B54] font-mono bg-[#E3F5FE] px-3 py-1.5 rounded-xl border border-[#CBEBFD]/50 flex-shrink-0">
+              <span className="text-[10px] font-bold text-ink-accent font-mono bg-brand-soft px-3 py-1.5 rounded-xl border border-border-brand-soft flex-shrink-0">
                 Total: {filteredUsers.length} Staff Terdaftar
               </span>
             </div>
@@ -348,14 +348,14 @@ export default function UserManagementView({
             {/* Table list */}
             <div className="overflow-x-auto">
               {isLoading ? (
-                <div className="py-20 flex flex-col items-center justify-center text-zinc-400 gap-3">
-                  <Loader2 className="w-6 h-6 text-[#0089CB] animate-spin" />
+                <div className="py-20 flex flex-col items-center justify-center text-ink-muted gap-3">
+                  <Loader2 className="w-6 h-6 text-brand-text animate-spin" />
                   <span className="text-xs font-bold">Memuat data staff...</span>
                 </div>
               ) : (
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-[#F0F9FE]/10 border-b border-[#CBEBFD] text-zinc-400">
+                    <tr className="bg-surface-dim/10 border-b border-border text-ink-muted">
                       <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Nama Lengkap</th>
                       <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Username</th>
                       <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Email Address</th>
@@ -364,33 +364,33 @@ export default function UserManagementView({
                       <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider text-right">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#CBEBFD]/30">
+                  <tbody className="divide-y divide-border/50">
                     {filteredUsers.length > 0 ? (
                       filteredUsers.map((user) => (
-                        <tr key={user.id} className="hover:bg-[#F0F9FE]/10 transition-colors">
+                        <tr key={user.id} className="hover:bg-surface-dim/10 transition-colors">
                           <td className="py-4 px-6">
                             <div className="flex items-center gap-3">
                               <div className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shadow-premium-sm ${
-                                user.role === 'Owner/Manager' ? 'bg-[#0D2430] text-white border border-black/10' : 'bg-[#E3F5FE] text-[#0089CB] border border-[#B9E7FE]/50'
+                                user.role === 'Owner/Manager' ? 'bg-[#0D2430] text-white border border-border' : 'bg-brand-soft text-ink-accent border border-border-brand-soft'
                               }`}>
                                 {user.nama_lengkap.charAt(0)}
                               </div>
                               <div>
-                                <p className="text-xs font-bold text-[#0C3B54]">{user.nama_lengkap}</p>
+                                <p className="text-xs font-bold text-ink">{user.nama_lengkap}</p>
                               </div>
                             </div>
                           </td>
-                          <td className="py-4 px-6 text-xs font-semibold text-zinc-500 font-mono">
+                          <td className="py-4 px-6 text-xs font-semibold text-ink-muted font-mono">
                             @{user.username || 'n/a'}
                           </td>
-                          <td className="py-4 px-6 text-xs font-semibold text-zinc-500">
+                          <td className="py-4 px-6 text-xs font-semibold text-ink-muted">
                             {user.email}
                           </td>
                           <td className="py-4 px-6">
                             <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[9px] font-bold tracking-wider uppercase border ${
                               user.role === 'Owner/Manager' 
                                 ? 'bg-[#0D2430] text-white border-transparent shadow-premium-sm' 
-                                : 'bg-zinc-55 text-zinc-600 border-zinc-200 bg-zinc-50'
+                                : 'bg-zinc-55 text-ink-body border-border bg-surface-dim'
                             }`}>
                               <Shield className="w-3 h-3" />
                               {user.role}
@@ -398,22 +398,22 @@ export default function UserManagementView({
                           </td>
                           <td className="py-4 px-6">
                             <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-bold border ${
-                              user.is_active ? 'bg-[#EDF6F2] text-[#244A3A] border-[#D2E3DB]' : 'bg-rose-50 text-rose-700 border-rose-200'
+                              user.is_active ? 'bg-success-soft text-success-ink border-success-border' : 'bg-danger-soft text-danger-ink border-danger-border'
                             }`}>
                               {user.is_active ? 'Aktif' : 'Nonaktif'}
                             </span>
                           </td>
                           <td className="py-4 px-6 text-right">
                             {user.id === 'e0000000-0000-0000-0000-000000000001' ? (
-                              <span className="text-[10px] text-zinc-400 font-bold italic">Akun Utama Locked</span>
+                              <span className="text-[10px] text-ink-muted font-bold italic">Akun Utama Locked</span>
                             ) : (
                               <button
                                 onClick={() => handleToggleActive(user.id, user.is_active)}
                                 disabled={actionLoading !== null}
                                 className={`px-2.5 py-1 text-xs font-bold hover:underline cursor-pointer flex items-center gap-1 ml-auto bg-transparent border-none ${
                                   user.is_active
-                                    ? 'text-rose-600 hover:text-[#C85C5C]'
-                                    : 'text-emerald-600 hover:text-emerald-800'
+                                    ? 'text-danger-ink hover:opacity-80'
+                                    : 'text-success-ink hover:opacity-80'
                                 }`}
                               >
                                 {actionLoading === user.id ? (
@@ -436,7 +436,7 @@ export default function UserManagementView({
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={6} className="py-8 text-center text-xs text-zinc-400 font-semibold">
+                        <td colSpan={6} className="py-8 text-center text-xs text-ink-muted font-semibold">
                           Tidak ditemukan hasil yang cocok dengan pencarian.
                         </td>
                       </tr>
@@ -449,9 +449,9 @@ export default function UserManagementView({
         ) : (
           <>
             {/* Therapist Search Toolbar */}
-            <div className="p-4 border-b border-[#CBEBFD] bg-[#F0F9FE]/20 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="p-4 border-b border-border bg-surface-dim/20 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <div className="relative w-full max-w-sm">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#0089CB]">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-text">
                   <Search className="w-3.5 h-3.5" />
                 </span>
                 <input 
@@ -459,10 +459,10 @@ export default function UserManagementView({
                   placeholder="Cari terapis berdasarkan nama..."
                   value={therapistSearchTerm}
                   onChange={(e) => setTherapistSearchTerm(e.target.value)}
-                  className="w-full bg-white border border-[#CBEBFD] rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-[#0C3B54] focus:outline-none focus:border-[#0089CB] placeholder:text-zinc-350"
+                  className="w-full bg-surface border border-border rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-ink focus:outline-none focus:border-[#0089CB] placeholder:text-ink-muted/60"
                 />
               </div>
-              <span className="text-[10px] font-bold text-[#0C3B54] font-mono bg-[#E3F5FE] px-3 py-1.5 rounded-xl border border-[#CBEBFD]/50 flex-shrink-0">
+              <span className="text-[10px] font-bold text-ink-accent font-mono bg-brand-soft px-3 py-1.5 rounded-xl border border-border-brand-soft flex-shrink-0">
                 Total: {filteredTherapists.length} Terapis Terdaftar
               </span>
             </div>
@@ -471,29 +471,29 @@ export default function UserManagementView({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#F0F9FE]/10 border-b border-[#CBEBFD] text-zinc-400">
+                  <tr className="bg-surface-dim/10 border-b border-border text-ink-muted">
                     <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Nama Terapis</th>
                     <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Status Agenda</th>
                     <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#CBEBFD]/30">
+                <tbody className="divide-y divide-border/50">
                   {filteredTherapists.length > 0 ? (
                     filteredTherapists.map((therapist) => (
-                      <tr key={therapist.id} className="hover:bg-[#F0F9FE]/10 transition-colors">
+                      <tr key={therapist.id} className="hover:bg-surface-dim/10 transition-colors">
                         <td className="py-4 px-6">
                           <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-full bg-[#F0F9FE] text-[#0089CB] border border-[#CBEBFD] flex items-center justify-center text-xs font-bold shadow-premium-sm">
+                            <div className="w-9 h-9 rounded-full bg-brand-soft text-ink-accent border border-border-brand-soft flex items-center justify-center text-xs font-bold shadow-premium-sm">
                               {therapist.nama.charAt(0).toUpperCase()}
                             </div>
                             <div>
-                              <p className="text-xs font-bold text-[#0C3B54]">{therapist.nama}</p>
+                              <p className="text-xs font-bold text-ink">{therapist.nama}</p>
                             </div>
                           </div>
                         </td>
                         <td className="py-4 px-6">
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-bold border ${
-                            therapist.is_active ? 'bg-[#EDF6F2] text-[#244A3A] border-[#D2E3DB]' : 'bg-rose-50 text-rose-700 border-rose-200'
+                            therapist.is_active ? 'bg-success-soft text-success-ink border-success-border' : 'bg-danger-soft text-danger-ink border-danger-border'
                           }`}>
                             {therapist.is_active ? 'Aktif' : 'Nonaktif'}
                           </span>
@@ -508,7 +508,7 @@ export default function UserManagementView({
                                 setSuccessMsg(null);
                                 setIsTherapistDrawerOpen(true);
                               }}
-                              className="text-stone-500 hover:text-[#0C3B54] flex items-center gap-1 text-xs font-bold bg-transparent border-none cursor-pointer"
+                              className="text-ink-muted hover:text-ink flex items-center gap-1 text-xs font-bold bg-transparent border-none cursor-pointer"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                               Edit Nama
@@ -542,7 +542,7 @@ export default function UserManagementView({
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={3} className="py-8 text-center text-xs text-zinc-400 font-semibold">
+                      <td colSpan={3} className="py-8 text-center text-xs text-ink-muted font-semibold">
                         Tidak ditemukan hasil terapis yang cocok dengan pencarian.
                       </td>
                     </tr>
@@ -562,16 +562,16 @@ export default function UserManagementView({
             onClick={() => setIsDrawerOpen(false)}
           />
 
-          <div className="relative w-full max-w-[460px] h-full bg-white shadow-premium-lg flex flex-col border-l border-[#CBEBFD] rounded-l-3xl overflow-hidden">
+          <div className="relative w-full max-w-[460px] h-full bg-surface shadow-premium-lg flex flex-col border-l border-border rounded-l-3xl overflow-hidden">
             {/* Header */}
-            <div className="px-8 py-6 border-b border-[#CBEBFD] flex justify-between items-center bg-[#F0F9FE]/20">
-              <h3 className="text-base font-bold text-[#0C3B54] flex items-center gap-2">
-                <User className="w-5 h-5 text-[#0089CB]" />
+            <div className="px-8 py-6 border-b border-border flex justify-between items-center bg-surface-dim/20">
+              <h3 className="text-base font-bold text-ink flex items-center gap-2">
+                <User className="w-5 h-5 text-brand-text" />
                 Register Staff Account
               </h3>
               <button 
                 onClick={() => setIsDrawerOpen(false)}
-                className="text-zinc-400 hover:text-[#0C3B54] p-1.5 rounded-full hover:bg-[#F0F9FE] transition-colors"
+                className="text-ink-muted hover:text-ink p-1.5 rounded-full hover:bg-surface-dim transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -580,13 +580,13 @@ export default function UserManagementView({
             {/* Form */}
             <form onSubmit={handleFormSubmit} className="flex-grow flex flex-col justify-between overflow-hidden">
               <div className="px-8 py-6 overflow-y-auto space-y-5 flex-1 text-xs">
-                <p className="text-xs font-semibold text-zinc-500">
+                <p className="text-xs font-semibold text-ink-muted">
                   Daftarkan staff baru ke database local POS. Akun akan terbuat dengan unique salt dan hashed password via PBKDF2 secara instan.
                 </p>
 
                 {/* Nama Lengkap */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-[#0C3B54] uppercase tracking-wider">Nama Lengkap Staff *</label>
+                  <label className="block text-[10px] font-bold text-ink uppercase tracking-wider">Nama Lengkap Staff *</label>
                   <input 
                     type="text" 
                     name="nama_lengkap"
@@ -594,15 +594,15 @@ export default function UserManagementView({
                     value={formData.nama_lengkap}
                     onChange={handleInputChange}
                     placeholder="Contoh: Aiko Tanaka"
-                    className="w-full px-4 py-3 bg-[#F7FCFF] border border-[#CBEBFD] rounded-xl text-xs font-semibold text-[#0C3B54] focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
+                    className="w-full px-4 py-3 bg-surface-dim border border-border rounded-xl text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
                   />
                 </div>
 
                 {/* Username */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-[#0C3B54] uppercase tracking-wider">Username Login *</label>
+                  <label className="block text-[10px] font-bold text-ink uppercase tracking-wider">Username Login *</label>
                   <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400 text-xs font-bold">@</span>
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted text-xs font-bold">@</span>
                     <input 
                       type="text" 
                       name="username"
@@ -610,17 +610,17 @@ export default function UserManagementView({
                       value={formData.username}
                       onChange={handleInputChange}
                       placeholder="aikotanaka"
-                      className="w-full pl-8 pr-4 py-3 bg-[#F7FCFF] border border-[#CBEBFD] rounded-xl text-xs font-semibold text-[#0C3B54] focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
+                      className="w-full pl-8 pr-4 py-3 bg-surface-dim border border-border rounded-xl text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
                     />
                   </div>
-                  <span className="text-[10px] text-zinc-400 font-bold block mt-1">Gunakan huruf kecil, angka, dan underscore saja.</span>
+                  <span className="text-[10px] text-ink-muted font-bold block mt-1">Gunakan huruf kecil, angka, dan underscore saja.</span>
                 </div>
 
                 {/* Email */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-[#0C3B54] uppercase tracking-wider">Email Address *</label>
+                  <label className="block text-[10px] font-bold text-ink uppercase tracking-wider">Email Address *</label>
                   <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#0089CB]">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-text">
                       <Mail className="w-3.5 h-3.5" />
                     </span>
                     <input 
@@ -629,20 +629,20 @@ export default function UserManagementView({
                       required
                       value={formData.email}
                       onChange={handleInputChange}
-                      placeholder="aiko@fenina.com"
-                      className="w-full pl-10 pr-4 py-3 bg-[#F7FCFF] border border-[#CBEBFD] rounded-xl text-xs font-semibold text-[#0C3B54] focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
+                      placeholder="barber@goatbarber.com"
+                      className="w-full pl-10 pr-4 py-3 bg-surface-dim border border-border rounded-xl text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
                     />
                   </div>
                 </div>
 
                 {/* RBAC Role Selection */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-[#0C3B54] uppercase tracking-wider">Role Otorisasi (RBAC) *</label>
+                  <label className="block text-[10px] font-bold text-ink uppercase tracking-wider">Role Otorisasi (RBAC) *</label>
                   <select 
                     name="role"
                     value={formData.role}
                     onChange={handleInputChange}
-                    className="w-full px-4 py-3 bg-[#F7FCFF] border border-[#CBEBFD] rounded-xl text-xs font-semibold text-[#0C3B54] focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all cursor-pointer"
+                    className="w-full px-4 py-3 bg-surface-dim border border-border rounded-xl text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all cursor-pointer"
                   >
                     <option value="Kasir/Front Desk">Kasir/Front Desk (Operasional POS)</option>
                     <option value="Owner/Manager">Owner/Manager (Full Analytics & Admin)</option>
@@ -651,10 +651,10 @@ export default function UserManagementView({
 
                 {/* Password */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-[#0C3B54] uppercase tracking-wider">Password Kredensial *</label>
+                  <label className="block text-[10px] font-bold text-ink uppercase tracking-wider">Password Kredensial *</label>
                   <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400">
-                      <Lock className="w-3.5 h-3.5 text-[#0089CB]" />
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted">
+                      <Lock className="w-3.5 h-3.5 text-brand-text" />
                     </span>
                     <input 
                       type={showPassword ? 'text' : 'password'} 
@@ -663,13 +663,13 @@ export default function UserManagementView({
                       value={formData.password}
                       onChange={handleInputChange}
                       placeholder="Minimal 6 karakter..."
-                      className="w-full pl-10 pr-10 py-3 bg-[#F7FCFF] border border-[#CBEBFD] rounded-xl text-xs font-semibold text-[#0C3B54] focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
+                      className="w-full pl-10 pr-10 py-3 bg-surface-dim border border-border rounded-xl text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
                     />
                     <button 
                       type="button" 
                       onClick={() => setShowPassword(!showPassword)}
                       tabIndex={-1}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-[#0C3B54] cursor-pointer"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink cursor-pointer"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -678,11 +678,11 @@ export default function UserManagementView({
               </div>
 
               {/* Footer */}
-              <div className="px-8 py-6 border-t border-[#CBEBFD] bg-[#F0F9FE]/20 flex justify-end gap-3.5">
+              <div className="px-8 py-6 border-t border-border bg-surface-dim/20 flex justify-end gap-3.5">
                 <button 
                   type="button"
                   onClick={() => setIsDrawerOpen(false)}
-                  className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-zinc-500 border border-[#CBEBFD] hover:bg-zinc-100 transition-colors"
+                  className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-ink-muted border border-border hover:bg-surface-hover transition-colors"
                 >
                   Batal
                 </button>
@@ -714,16 +714,16 @@ export default function UserManagementView({
             onClick={() => setIsTherapistDrawerOpen(false)}
           />
 
-          <div className="relative w-full max-w-[460px] h-full bg-white shadow-premium-lg flex flex-col border-l border-[#CBEBFD] rounded-l-3xl overflow-hidden">
+          <div className="relative w-full max-w-[460px] h-full bg-surface shadow-premium-lg flex flex-col border-l border-border rounded-l-3xl overflow-hidden">
             {/* Header */}
-            <div className="px-8 py-6 border-b border-[#CBEBFD] flex justify-between items-center bg-[#F0F9FE]/20">
-              <h3 className="text-base font-bold text-[#0C3B54] flex items-center gap-2">
-                <User className="w-5 h-5 text-[#0089CB]" />
+            <div className="px-8 py-6 border-b border-border flex justify-between items-center bg-surface-dim/20">
+              <h3 className="text-base font-bold text-ink flex items-center gap-2">
+                <User className="w-5 h-5 text-brand-text" />
                 {editingTherapist ? 'Edit Therapist Name' : 'Register Therapist'}
               </h3>
               <button 
                 onClick={() => setIsTherapistDrawerOpen(false)}
-                className="text-zinc-400 hover:text-[#0C3B54] p-1.5 rounded-full hover:bg-[#F0F9FE] transition-colors cursor-pointer"
+                className="text-ink-muted hover:text-ink p-1.5 rounded-full hover:bg-surface-dim transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -732,32 +732,32 @@ export default function UserManagementView({
             {/* Form */}
             <form onSubmit={handleTherapistSubmit} className="flex-grow flex flex-col justify-between overflow-hidden">
               <div className="px-8 py-6 overflow-y-auto space-y-5 flex-1 text-xs">
-                <p className="text-xs font-semibold text-zinc-500">
+                <p className="text-xs font-semibold text-ink-muted">
                   {editingTherapist 
                     ? 'Ubah nama terapis untuk ditampilkan pada jadwal booking dan struk thermal.' 
-                    : 'Daftarkan terapis baru untuk penjadwalan layanan salon.'}
+                    : 'Daftarkan barber/terapis baru untuk penjadwalan layanan.'}
                 </p>
 
                 {/* Nama Lengkap */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-[#0C3B54] uppercase tracking-wider">Nama Terapis *</label>
+                  <label className="block text-[10px] font-bold text-ink uppercase tracking-wider">Nama Terapis *</label>
                   <input 
                     type="text" 
                     required
                     value={therapistNameInput}
                     onChange={(e) => setTherapistNameInput(e.target.value)}
                     placeholder="Contoh: Aiko"
-                    className="w-full px-4 py-3 bg-[#F7FCFF] border border-[#CBEBFD] rounded-xl text-xs font-semibold text-[#0C3B54] focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
+                    className="w-full px-4 py-3 bg-surface-dim border border-border rounded-xl text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
                   />
                 </div>
               </div>
 
               {/* Footer */}
-              <div className="px-8 py-6 border-t border-[#CBEBFD] bg-[#F0F9FE]/20 flex justify-end gap-3.5">
+              <div className="px-8 py-6 border-t border-border bg-surface-dim/20 flex justify-end gap-3.5">
                 <button 
                   type="button"
                   onClick={() => setIsTherapistDrawerOpen(false)}
-                  className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-zinc-500 border border-[#CBEBFD] hover:bg-zinc-100 transition-colors cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-ink-muted border border-border hover:bg-surface-hover transition-colors cursor-pointer"
                 >
                   Batal
                 </button>

@@ -49,40 +49,36 @@ const DEFAULT_THERAPISTS: Therapist[] = [];
 const getPastelColor = (category: string) => {
   const cat = category ? category.toLowerCase() : '';
   if (cat.includes('hair')) {
-    // Hair category: soft rose
     return {
-      bg: 'bg-[#E3F5FE]',
-      border: 'border-[#B9E7FE]/60',
-      borderLeft: 'border-l-[#B9E7FE]',
-      text: 'text-[#0C3B54]',
-      badge: 'bg-[#D9F1FE] text-[#0C3B54] border-[#B9E7FE]/40'
+      bg: 'bg-brand-soft',
+      border: 'border-border-brand-soft',
+      borderLeft: 'border-l-[#0089CB]',
+      text: 'text-ink-accent',
+      badge: 'bg-brand-soft text-ink-accent border-border-brand-soft'
     };
   } else if (cat.includes('massage') || cat.includes('reflexology') || cat.includes('spa') || cat.includes('treatment')) {
-    // Massage category: soft sage
     return {
-      bg: 'bg-[#EDF6F2]',
-      border: 'border-[#C2DDD0]/60',
-      borderLeft: 'border-l-[#D2E3DB]',
-      text: 'text-[#244A3A]',
-      badge: 'bg-[#DCEEE5] text-[#244A3A] border-[#D2E3DB]/40'
+      bg: 'bg-success-soft',
+      border: 'border-success-border',
+      borderLeft: 'border-l-emerald-500',
+      text: 'text-success-ink',
+      badge: 'bg-success-soft text-success-ink border-success-border'
     };
   } else if (cat.includes('face') || cat.includes('facial') || cat.includes('care')) {
-    // Facial category: soft lavender
     return {
-      bg: 'bg-[#F6F0FA]',
-      border: 'border-[#DECBE6]/60',
-      borderLeft: 'border-l-[#E6D8ED]',
-      text: 'text-[#3E2E52]',
-      badge: 'bg-[#EEDEF5] text-[#3E2E52] border-[#E6D8ED]/40'
+      bg: 'bg-purple-soft',
+      border: 'border-purple-border',
+      borderLeft: 'border-l-purple-500',
+      text: 'text-purple-ink',
+      badge: 'bg-purple-soft text-purple-ink border-purple-border'
     };
   } else {
-    // Fallback default color
     return {
-      bg: 'bg-[#F0F9FE]',
-      border: 'border-[#CBEBFD]',
+      bg: 'bg-surface-dim',
+      border: 'border-border',
       borderLeft: 'border-l-[#0089CB]',
-      text: 'text-[#0C3B54]',
-      badge: 'bg-[#B9E7FE]/20 text-[#0C3B54] border-[#B9E7FE]/30'
+      text: 'text-ink-accent',
+      badge: 'bg-brand-soft text-ink-accent border-border-brand-soft'
     };
   }
 };
@@ -279,30 +275,30 @@ export default function AppointmentsView({
   return (
     <div className="space-y-6 font-sans" id="appointments-view">
       {/* Controls Bar & Header */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-white rounded-2xl p-5 shadow-premium-sm border border-[#CBEBFD]">
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-surface rounded-2xl p-5 shadow-premium-sm border border-border">
         <div>
-          <h2 className="text-lg font-bold text-[#0C3B54] tracking-tight">Therapist Scheduling Matrix</h2>
-          <p className="text-[11px] text-zinc-500 font-medium mt-0.5">Coordinate client treatments, manage work schedules and mitigate conflict overlaps.</p>
+          <h2 className="text-lg font-bold text-ink tracking-tight">Therapist Scheduling Matrix</h2>
+          <p className="text-[11px] text-ink-muted font-medium mt-0.5">Coordinate client treatments, manage work schedules and mitigate conflict overlaps.</p>
         </div>
 
         <div className="flex flex-wrap gap-2.5 items-center justify-between md:justify-end">
-          <div className="flex items-center gap-1 bg-[#F7FCFF] px-3 py-1.5 rounded-xl border border-[#CBEBFD]">
-            <button className="p-1 hover:bg-white rounded-lg transition-colors cursor-pointer text-[#0089CB]">
+          <div className="flex items-center gap-1 bg-surface-dim px-3 py-1.5 rounded-xl border border-border">
+            <button className="p-1 hover:bg-surface rounded-lg transition-colors cursor-pointer text-brand-text">
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
-            <span className="font-bold text-xs text-[#0C3B54] px-2 font-mono">{selectedDate}</span>
-            <button className="p-1 hover:bg-white rounded-lg transition-colors cursor-pointer text-[#0089CB]">
+            <span className="font-bold text-xs text-ink px-2 font-mono">{selectedDate}</span>
+            <button className="p-1 hover:bg-surface rounded-lg transition-colors cursor-pointer text-brand-text">
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <div className="flex gap-1 bg-[#F7FCFF] p-1 rounded-xl border border-[#CBEBFD]">
+          <div className="flex gap-1 bg-surface-dim p-1 rounded-xl border border-border">
             <button 
               onClick={() => setViewMode('Hari')}
               className={`px-3.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                 viewMode === 'Hari' 
-                  ? 'bg-white shadow-premium-sm text-[#0089CB] border border-[#CBEBFD]/50 font-bold' 
-                  : 'text-[#0C3B54] hover:text-[#0089CB] opacity-80'
+                  ? 'bg-surface shadow-premium-sm text-brand-text border border-border/50 font-bold' 
+                  : 'text-ink-body hover:text-brand-text'
               }`}
             >
               Lanes Hari
@@ -311,8 +307,8 @@ export default function AppointmentsView({
               onClick={() => setViewMode('Minggu')}
               className={`px-3.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                 viewMode === 'Minggu' 
-                  ? 'bg-white shadow-premium-sm text-[#0089CB] border border-[#CBEBFD]/50 font-bold' 
-                  : 'text-[#0C3B54] hover:text-[#0089CB] opacity-80'
+                  ? 'bg-surface shadow-premium-sm text-brand-text border border-border/50 font-bold' 
+                  : 'text-ink-body hover:text-brand-text'
               }`}
             >
               Agenda Minggu
@@ -331,13 +327,13 @@ export default function AppointmentsView({
 
       {/* Bento Matrix Calendar Scheduling Card */}
       {activeTherapists.length === 0 ? (
-        <div className="flex flex-col items-center justify-center p-12 bg-white border border-[#CBEBFD] rounded-2xl shadow-premium-sm space-y-4 min-h-[450px]">
-          <div className="w-16 h-16 rounded-full bg-[#F0F9FE] border border-[#CBEBFD] flex items-center justify-center animate-pulse">
-            <Users className="w-6 h-6 text-[#0089CB]" />
+        <div className="flex flex-col items-center justify-center p-12 bg-surface border border-border rounded-2xl shadow-premium-sm space-y-4 min-h-[450px]">
+          <div className="w-16 h-16 rounded-full bg-surface-dim border border-border flex items-center justify-center animate-pulse">
+            <Users className="w-6 h-6 text-brand-text" />
           </div>
           <div className="text-center max-w-sm space-y-1.5">
-            <h3 className="text-sm font-bold text-[#0C3B54]">Terapis Tidak Ditemukan</h3>
-            <p className="text-xs text-zinc-500 leading-relaxed font-medium">
+            <h3 className="text-sm font-bold text-ink">Terapis Tidak Ditemukan</h3>
+            <p className="text-xs text-ink-muted leading-relaxed font-medium">
               Tidak ada terapis aktif yang terdaftar di database. Pastikan perangkat Anda terhubung ke internet untuk sinkronisasi pertama kali.
             </p>
           </div>
@@ -345,14 +341,14 @@ export default function AppointmentsView({
       ) : isMobile ? (
         <div className="space-y-4">
           {/* 1. Swiper Terapis Horizontal */}
-          <div className="flex overflow-x-auto gap-2 p-3 bg-white border border-[#CBEBFD] rounded-2xl shadow-sm no-scrollbar scroll-smooth">
+          <div className="flex overflow-x-auto gap-2 p-3 bg-surface border border-border rounded-2xl shadow-sm no-scrollbar scroll-smooth">
             <button 
               type="button"
               onClick={() => setSelectedTherapistId('ALL')}
               className={`px-4 py-2.5 text-xs font-bold rounded-xl transition-all flex-shrink-0 cursor-pointer ${
                 selectedTherapistId === 'ALL' 
                   ? 'bg-[#0089CB] text-white shadow-sm' 
-                  : 'bg-[#F0F9FE] text-[#0C3B54] border border-[#CBEBFD]/50'
+                  : 'bg-surface-dim text-ink border border-border/50'
               }`}
             >
               Semua Terapis
@@ -365,7 +361,7 @@ export default function AppointmentsView({
                 className={`px-4 py-2.5 text-xs font-bold rounded-xl transition-all flex-shrink-0 cursor-pointer ${
                   selectedTherapistId === t.id 
                     ? 'bg-[#0089CB] text-white shadow-sm' 
-                    : 'bg-[#F0F9FE] text-[#0C3B54] border border-[#CBEBFD]/50'
+                    : 'bg-surface-dim text-ink border border-border/50'
                 }`}
               >
                 {t.nama}
@@ -374,7 +370,7 @@ export default function AppointmentsView({
           </div>
 
           {/* 2. Timeline Jam Kerja Vertikal */}
-          <div className="bg-white border border-[#CBEBFD] rounded-2xl shadow-md p-4 space-y-3 max-h-[600px] overflow-y-auto">
+          <div className="bg-surface border border-border rounded-2xl shadow-md p-4 space-y-3 max-h-[600px] overflow-y-auto">
             {hours.map((hour) => {
               const matchedApps = dynamicAppointments.filter(app => {
                 const matchesTime = app.timeSlot === hour;
@@ -383,8 +379,8 @@ export default function AppointmentsView({
               });
 
               return (
-                <div key={hour} className="flex gap-4 items-start py-2.5 border-b border-zinc-100 last:border-0">
-                  <span className="w-12 text-xs font-mono font-bold text-[#0C3B54] pt-1">{hour}</span>
+                <div key={hour} className="flex gap-4 items-start py-2.5 border-b border-border last:border-0">
+                  <span className="w-12 text-xs font-mono font-bold text-ink pt-1">{hour}</span>
                   <div className="flex-1 space-y-2">
                     {matchedApps.length > 0 ? (
                       matchedApps.map(app => {
@@ -396,10 +392,10 @@ export default function AppointmentsView({
                             className={`p-3.5 rounded-xl border-l-[3px] border ${catStyle.border} ${catStyle.borderLeft} ${catStyle.bg} cursor-pointer hover:shadow-sm`}
                           >
                             <div className="flex justify-between items-center">
-                              <span className="text-xs font-bold text-[#0C3B54]">{app.treatmentName}</span>
-                              <span className="text-[9px] font-bold text-gray-400 font-mono uppercase">{app.therapistName}</span>
+                              <span className="text-xs font-bold text-ink">{app.treatmentName}</span>
+                              <span className="text-[9px] font-bold text-ink-muted font-mono uppercase">{app.therapistName}</span>
                             </div>
-                            <p className="text-[11px] font-bold text-zinc-500 mt-1 flex items-center gap-1">
+                            <p className="text-[11px] font-bold text-ink-muted mt-1 flex items-center gap-1">
                               <span className="w-1.5 h-1.5 rounded-full bg-[#0089CB]"></span>
                               {app.customerName}
                             </p>
@@ -417,7 +413,7 @@ export default function AppointmentsView({
                           }));
                           setIsDrawerOpen(true);
                         }}
-                        className="w-full py-2.5 border border-dashed border-zinc-200 hover:border-[#0089CB] rounded-xl flex items-center justify-center text-[10px] font-semibold text-zinc-400 hover:text-[#0089CB] transition-all cursor-pointer"
+                        className="w-full py-2.5 border border-dashed border-border hover:border-[#0089CB] rounded-xl flex items-center justify-center text-[10px] font-semibold text-ink-muted hover:text-brand-text transition-all cursor-pointer"
                       >
                         + Tambah Slot {hour}
                       </button>
@@ -429,17 +425,17 @@ export default function AppointmentsView({
           </div>
         </div>
       ) : (
-        <div className="bg-white border border-[#CBEBFD] rounded-2xl shadow-premium-md overflow-hidden">
+        <div className="bg-surface border border-border rounded-2xl shadow-premium-md overflow-hidden">
           {/* Matrix Header (X-Axis Resources) */}
-          <div className="grid border-b border-[#CBEBFD] bg-[#F0F9FE]/20"
+          <div className="grid border-b border-border bg-surface-dim/20"
             style={{ gridTemplateColumns: `80px repeat(${activeTherapists.length}, 1fr)` }}>
-            <div className="p-4 text-right text-[10px] font-bold text-zinc-400 border-r border-[#CBEBFD]/50 flex items-end justify-end font-mono">
+            <div className="p-4 text-right text-[10px] font-bold text-ink-muted border-r border-border/50 flex items-end justify-end font-mono">
               WIB +07
             </div>
             {activeTherapists.map((therapist) => (
-              <div key={therapist.id} className="p-4 text-center border-r border-[#CBEBFD]/40 last:border-r-0">
-                <span className="text-xs font-bold text-[#0C3B54] block leading-tight">{getTherapistDisplayName(therapist)}</span>
-                <span className="inline-block text-[9px] font-bold text-[#0089CB] mt-1.5 uppercase tracking-wider bg-[#F0F9FE] px-2 py-0.5 rounded-md border border-[#CBEBFD]/40">
+              <div key={therapist.id} className="p-4 text-center border-r border-border/40 last:border-r-0">
+                <span className="text-xs font-bold text-ink block leading-tight">{getTherapistDisplayName(therapist)}</span>
+                <span className="inline-block text-[9px] font-bold text-brand-text mt-1.5 uppercase tracking-wider bg-surface-dim px-2 py-0.5 rounded-md border border-border/40">
                   Terapis Aktif
                 </span>
               </div>
@@ -447,18 +443,18 @@ export default function AppointmentsView({
           </div>
 
           {/* Matrix Body (Y-Axis Time & Resource Lanes) */}
-          <div className="grid relative bg-white min-h-[760px]"
+          <div className="grid relative bg-surface min-h-[760px]"
             style={{ gridTemplateColumns: `80px repeat(${activeTherapists.length}, 1fr)` }}>
             {/* Horizontal Grid lines helper */}
             <div className="absolute inset-0 pointer-events-none flex flex-col z-0">
               {hours.map((_, i) => (
-                <div key={i} className="h-[80px] border-b border-[#CBEBFD]/20 w-full last:border-b-0" />
+                <div key={i} className="h-[80px] border-b border-border/20 w-full last:border-b-0" />
               ))}
             </div>
 
             {/* Time Labels Column (Y-Axis) */}
-            <div className="relative z-10 border-r border-[#CBEBFD]/50 bg-[#F0F9FE]/5 pt-[40px]">
-              <div className="flex flex-col space-y-[62px] text-right pr-3 text-[#0C3B54]/75 font-bold text-xs font-mono">
+            <div className="relative z-10 border-r border-border/50 bg-surface-dim/5 pt-[40px]">
+              <div className="flex flex-col space-y-[62px] text-right pr-3 text-ink/75 font-bold text-xs font-mono">
                 {hours.map((hour, i) => (
                   <span key={i} className="block -translate-y-1/2">{hour}</span>
                 ))}
@@ -470,7 +466,7 @@ export default function AppointmentsView({
               const isLastLane = laneIndex === activeTherapists.length - 1;
 
               return (
-                <div key={therapist.id} className={`relative z-10 ${isLastLane ? '' : 'border-r border-[#CBEBFD]/30'} p-2 min-h-full`}>
+                <div key={therapist.id} className={`relative z-10 ${isLastLane ? '' : 'border-r border-border/30'} p-2 min-h-full`}>
                   {dynamicAppointments
                     .filter(app => app.therapistId === therapist.id)
                     .map(app => {
@@ -488,9 +484,9 @@ export default function AppointmentsView({
                           style={{ top: `${app.top}px`, height: `${app.height}px` }}
                           className={`absolute left-[8px] right-[8px] p-3 rounded-xl shadow-premium-sm overflow-visible flex flex-col justify-between cursor-pointer transition-all hover:shadow-premium-md hover:scale-[1.01] ${
                             app.isConflict 
-                              ? 'bg-rose-50 border-2 border-rose-500 z-30 ring-4 ring-rose-100' 
+                              ? 'bg-danger-soft border-2 border-rose-500 z-30 ring-4 ring-rose-500/20' 
                               : app.isDashed
-                              ? 'bg-[#F4FAFD]/80 border border-dashed border-[#0089CB] opacity-75'
+                              ? 'bg-background/80 border border-dashed border-[#0089CB] opacity-75'
                               : `${catStyle.bg} border ${catStyle.border} border-l-[3px] ${catStyle.borderLeft}`
                           }`}
                         >
@@ -504,14 +500,14 @@ export default function AppointmentsView({
                           )}
                           <div>
                             <span className={`text-[9px] font-bold block mb-0.5 uppercase tracking-wider ${
-                              app.isConflict ? 'text-rose-700 font-bold' : catStyle.text
+                              app.isConflict ? 'text-danger-ink font-bold' : catStyle.text
                             }`}>
                               {app.timeSlot} {app.isConflict && '[BENTROK]'}
                             </span>
-                            <span className="text-xs font-bold text-[#0C3B54] truncate block">{app.treatmentName}</span>
+                            <span className="text-xs font-bold text-ink truncate block">{app.treatmentName}</span>
                           </div>
-                          <span className="text-[11px] font-bold text-[#0C3B54] truncate block flex items-center gap-1">
-                            <Users className={`w-3.5 h-3.5 ${app.isConflict ? 'text-rose-500' : 'text-[#0089CB]'}`} /> {app.customerName}
+                          <span className="text-[11px] font-bold text-ink truncate block flex items-center gap-1">
+                            <Users className={`w-3.5 h-3.5 ${app.isConflict ? 'text-danger-ink' : 'text-brand-text'}`} /> {app.customerName}
                           </span>
                         </div>
                       );
@@ -524,8 +520,8 @@ export default function AppointmentsView({
       )}
 
       {/* Synchronize Diagnostics Banner */}
-      <div className="bg-[#F0F9FE]/40 p-4 rounded-2xl border border-[#CBEBFD] flex items-center gap-3 text-xs text-zinc-600 font-semibold">
-        <Info className="w-4.5 h-4.5 text-[#0089CB] flex-shrink-0" />
+      <div className="bg-surface-dim/40 p-4 rounded-2xl border border-border flex items-center gap-3 text-xs text-ink-body font-semibold">
+        <Info className="w-4.5 h-4.5 text-brand-text flex-shrink-0" />
         <span className="leading-relaxed">
           <strong>Agenda Sinkronisasi Supabase</strong>: Semua jadwal yang diluncurkan otomatis divalidasi bentrok tabrakan di memori. Klik pada blok jadwal berwarna merah (BENTROK) untuk mensimulasikan kegagalan validasi trigger Cloud RLS.
         </span>
@@ -539,16 +535,16 @@ export default function AppointmentsView({
             onClick={() => setIsDrawerOpen(false)}
           />
 
-          <div className="relative w-full md:max-w-[460px] h-full bg-white shadow-premium-lg flex flex-col border-l border-[#CBEBFD] z-10 rounded-t-3xl md:rounded-t-none md:rounded-l-3xl overflow-hidden">
+          <div className="relative w-full md:max-w-[460px] h-full bg-surface shadow-premium-lg flex flex-col border-l border-border z-10 rounded-t-3xl md:rounded-t-none md:rounded-l-3xl overflow-hidden">
             {/* Header */}
-            <div className="px-8 py-6 border-b border-[#CBEBFD] flex justify-between items-center bg-[#F0F9FE]/20">
-              <h3 className="text-base font-bold text-[#0C3B54] flex items-center gap-2">
-                <Calendar className="w-5 h-5 text-[#0089CB]" />
+            <div className="px-8 py-6 border-b border-border flex justify-between items-center bg-surface-dim/20">
+              <h3 className="text-base font-bold text-ink flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-brand-text" />
                 Reservasi Booking Terapis
               </h3>
               <button 
                 onClick={() => setIsDrawerOpen(false)}
-                className="text-zinc-400 hover:text-[#0C3B54] p-1.5 rounded-full hover:bg-[#F0F9FE] transition-colors cursor-pointer"
+                className="text-ink-muted hover:text-ink p-1.5 rounded-full hover:bg-surface-dim transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -559,16 +555,16 @@ export default function AppointmentsView({
               <div className="px-8 py-6 overflow-y-auto space-y-5 flex-1 text-xs">
                 {/* Check user role */}
                 {userRole === 'Terapis' && (
-                  <div className="bg-amber-50 border border-amber-200 p-3.5 rounded-xl text-amber-950 font-bold mb-2 leading-relaxed">
+                  <div className="bg-warning-soft border border-warning-border p-3.5 rounded-xl text-warning-ink font-bold mb-2 leading-relaxed">
                     Review Mode: Anda login sebagai Terapis. Database Row Level Security (RLS) hanya mengizinkan pengamatan matrix; Tombol Submit dikunci.
                   </div>
                 )}
 
                 {/* Conflict banner warning */}
                 {conflictDetection.isConflict && (
-                  <div className="bg-rose-50 border border-rose-300 p-4 rounded-xl text-rose-950 font-bold flex flex-col gap-1.5">
-                    <span className="flex items-center gap-1.5 text-rose-700 text-[10px] uppercase tracking-widest font-bold">
-                      <AlertTriangle className="w-4 h-4 text-rose-600" />
+                  <div className="bg-danger-soft border border-danger-border p-4 rounded-xl text-danger-ink font-bold flex flex-col gap-1.5">
+                    <span className="flex items-center gap-1.5 text-danger-ink text-[10px] uppercase tracking-widest font-bold">
+                      <AlertTriangle className="w-4 h-4 text-danger-ink" />
                       Tabrakan Overlap Terdeteksi!
                     </span>
                     <p className="text-xs font-semibold leading-relaxed">{conflictDetection.reason}</p>
@@ -577,12 +573,12 @@ export default function AppointmentsView({
 
                 {/* Customer Picker */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-[#0C3B54] tracking-wider">Nama Pelanggan / Nomor HP *</label>
+                  <label className="block text-[10px] font-bold uppercase text-ink tracking-wider">Nama Pelanggan / Nomor HP *</label>
                   {customers && customers.length > 0 ? (
                     <select 
                       value={formData.customerId}
                       onChange={(e) => setFormData(prev => ({ ...prev, customerId: e.target.value, customerName: '' }))}
-                      className="w-full px-4 py-3 bg-[#F7FCFF] border border-[#CBEBFD] rounded-xl text-xs text-[#0C3B54] focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
+                      className="w-full px-4 py-3 bg-surface-dim border border-border rounded-xl text-xs text-ink focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
                     >
                       <option value="">-- Pilih dari Database Pelanggan --</option>
                       {customers.map(c => (
@@ -595,7 +591,7 @@ export default function AppointmentsView({
                       placeholder="Masukkan nama pelanggan baru..."
                       value={formData.customerName}
                       onChange={(e) => setFormData(prev => ({ ...prev, customerName: e.target.value, customerId: '' }))}
-                      className="w-full px-4 py-3 bg-[#F7FCFF] border border-[#CBEBFD] rounded-xl text-xs text-[#0C3B54] focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
+                      className="w-full px-4 py-3 bg-surface-dim border border-border rounded-xl text-xs text-ink focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
                     />
                   )}
                   {formData.customerId === '' && (
@@ -605,7 +601,7 @@ export default function AppointmentsView({
                         placeholder="Atau, ketik manual Walk-In Guest..."
                         value={formData.customerName}
                         onChange={(e) => setFormData(prev => ({ ...prev, customerName: e.target.value, customerId: '' }))}
-                        className="w-full px-4 py-2.5 bg-[#F7FCFF] border border-[#CBEBFD]/70 rounded-xl text-xs text-[#0C3B54] focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] transition-all"
+                        className="w-full px-4 py-2.5 bg-surface-dim border border-border/70 rounded-xl text-xs text-ink focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] transition-all"
                       />
                     </div>
                   )}
@@ -613,7 +609,7 @@ export default function AppointmentsView({
 
                 {/* Therapist Picker */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-[#0C3B54] tracking-wider">Pilih Terapis Melayani *</label>
+                  <label className="block text-[10px] font-bold uppercase text-ink tracking-wider">Pilih Terapis Melayani *</label>
                   <div className="grid grid-cols-3 gap-2">
                     {activeTherapists.map(t => (
                       <button
@@ -622,8 +618,8 @@ export default function AppointmentsView({
                         onClick={() => setFormData(p => ({ ...p, therapistId: t.id, therapistName: t.nama }))}
                         className={`p-3.5 border rounded-xl text-center cursor-pointer transition-all flex flex-col items-center justify-center ${
                           formData.therapistId === t.id 
-                            ? 'border-[#0089CB] bg-[#E3F5FE] text-[#0089CB] font-bold ring-1 ring-[#0089CB]/40 shadow-premium-sm' 
-                            : 'border-[#CBEBFD] text-[#0C3B54] hover:bg-[#F0F9FE]/20 font-semibold'
+                            ? 'border-[#0089CB] bg-brand-soft text-ink-accent font-bold ring-1 ring-[#0089CB]/40 shadow-premium-sm' 
+                            : 'border-border text-ink hover:bg-surface-dim/20 font-semibold'
                         }`}
                       >
                         <span className="block text-xs leading-none">{t.nama}</span>
@@ -635,14 +631,14 @@ export default function AppointmentsView({
 
                 {/* Treatment / Service Picker */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-[#0C3B54] tracking-wider">Pilih Jenis Layanan Salon *</label>
+                  <label className="block text-[10px] font-bold uppercase text-ink tracking-wider">Pilih Jenis Layanan *</label>
                   <select
                     value={formData.treatmentId}
                     required
                     onChange={(e) => setFormData(p => ({ ...p, treatmentId: e.target.value }))}
-                    className="w-full px-4 py-3 bg-[#F7FCFF] border border-[#CBEBFD] rounded-xl text-xs text-[#0C3B54] focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
+                    className="w-full px-4 py-3 bg-surface-dim border border-border rounded-xl text-xs text-ink focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
                   >
-                    <option value="">-- Pilih Layanan Salon --</option>
+                    <option value="">-- Pilih Layanan --</option>
                     {activeTreatments.map(t => (
                       <option key={t.id} value={t.id}>{t.nama_layanan} (Rp {t.harga_jual.toLocaleString('id-ID')} - {t.duration} menit)</option>
                     ))}
@@ -651,7 +647,7 @@ export default function AppointmentsView({
 
                 {/* Time Slot Picker */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-[#0C3B54] tracking-wider">Jam Layanan (Mulai) *</label>
+                  <label className="block text-[10px] font-bold uppercase text-ink tracking-wider">Jam Layanan (Mulai) *</label>
                   <div className="grid grid-cols-4 gap-2 max-h-[140px] overflow-y-auto pr-1">
                     {hours.map(h => (
                       <button
@@ -661,7 +657,7 @@ export default function AppointmentsView({
                         className={`py-2.5 text-xs font-bold border rounded-xl cursor-pointer transition-all flex items-center justify-center ${
                           formData.timeSlot === h 
                             ? 'bg-[#0089CB] border-[#0089CB] text-white shadow-premium-sm' 
-                            : 'bg-white border-[#CBEBFD] text-[#0C3B54] hover:bg-[#F0F9FE]/20 font-semibold'
+                            : 'bg-surface border-border text-ink hover:bg-surface-dim/20 font-semibold'
                         }`}
                       >
                         {h}
@@ -672,24 +668,24 @@ export default function AppointmentsView({
 
                 {/* Custom Notes */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-[#0C3B54] tracking-wider">Catatan Alergi / Preferensi Khusus</label>
+                  <label className="block text-[10px] font-bold uppercase text-ink tracking-wider">Catatan Alergi / Preferensi Khusus</label>
                   <textarea 
                     name="notes"
                     rows={2.5}
                     value={formData.notes}
                     onChange={(e) => setFormData(p => ({ ...p, notes: e.target.value }))}
-                    className="w-full px-4 py-3 bg-[#F7FCFF] border border-[#CBEBFD] rounded-xl text-xs text-[#0C3B54] placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] resize-none transition-all shadow-premium-sm"
+                    className="w-full px-4 py-3 bg-surface-dim border border-border rounded-xl text-xs text-ink placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] resize-none transition-all shadow-premium-sm"
                     placeholder="Contoh: Sensitif dengan shampoo mint, blow lurus saja..."
                   />
                 </div>
               </div>
 
               {/* Drawer Footer */}
-              <div className="px-8 py-6 border-t border-[#CBEBFD] bg-[#F0F9FE]/20 flex justify-end gap-3.5">
+              <div className="px-8 py-6 border-t border-border bg-surface-dim/20 flex justify-end gap-3.5">
                 <button 
                   type="button"
                   onClick={() => setIsDrawerOpen(false)}
-                  className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-zinc-500 border border-[#CBEBFD] hover:bg-zinc-100 transition-colors cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-ink-muted border border-border hover:bg-surface-hover transition-colors cursor-pointer"
                 >
                   Batal
                 </button>
@@ -698,7 +694,7 @@ export default function AppointmentsView({
                   disabled={conflictDetection.isConflict || (!formData.customerName && !formData.customerId) || !formData.treatmentId || !formData.therapistId}
                   className={`px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-white transition-all cursor-pointer ${
                     conflictDetection.isConflict || (!formData.customerName && !formData.customerId) || !formData.treatmentId || !formData.therapistId
-                      ? 'bg-zinc-200 text-zinc-400 border border-[#CBEBFD] cursor-not-allowed opacity-50 shadow-none' 
+                      ? 'bg-surface-hover text-ink-muted border border-border cursor-not-allowed opacity-60 shadow-none' 
                       : 'bg-[#0089CB] hover:bg-[#0C3B54] shadow-premium-sm hover:shadow-premium-md'
                   }`}
                 >
@@ -725,58 +721,58 @@ export default function AppointmentsView({
               onClick={() => setSelectedAppIdForAction(null)}
             />
 
-            <div className="relative bg-white text-[#0C3B54] max-w-sm w-full rounded-2xl p-6 shadow-premium-lg border border-[#CBEBFD] z-10 text-xs space-y-4">
-              <div className="flex justify-between items-center border-b border-[#CBEBFD] pb-3.5">
-                <h3 className="text-sm font-bold text-[#0C3B54] flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-[#0089CB]" />
+            <div className="relative bg-surface text-ink max-w-sm w-full rounded-2xl p-6 shadow-premium-lg border border-border z-10 text-xs space-y-4">
+              <div className="flex justify-between items-center border-b border-border pb-3.5">
+                <h3 className="text-sm font-bold text-ink flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4 text-brand-text" />
                   Detail Jadwal Reservasi
                 </h3>
                 <button 
                   onClick={() => setSelectedAppIdForAction(null)}
-                  className="text-zinc-400 hover:text-[#0C3B54] p-1 rounded-full hover:bg-[#F0F9FE] transition-colors cursor-pointer"
+                  className="text-ink-muted hover:text-ink p-1 rounded-full hover:bg-surface-dim transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               <div className="space-y-3.5 pt-1.5">
-                <div className="flex justify-between items-center border-b border-[#F0F9FE]/50 pb-2.5">
-                  <span className="font-bold text-zinc-400 text-[9px] uppercase tracking-wider">Pelanggan</span>
-                  <span className="font-bold text-[#0C3B54] text-xs">{app.customerName}</span>
+                <div className="flex justify-between items-center border-b border-border/50 pb-2.5">
+                  <span className="font-bold text-ink-muted text-[9px] uppercase tracking-wider">Pelanggan</span>
+                  <span className="font-bold text-ink text-xs">{app.customerName}</span>
                 </div>
-                <div className="flex justify-between items-center border-b border-[#F0F9FE]/50 pb-2.5">
-                  <span className="font-bold text-zinc-400 text-[9px] uppercase tracking-wider">Layanan Salon</span>
-                  <span className="font-bold text-[#0C3B54] text-xs">{app.treatmentName}</span>
+                <div className="flex justify-between items-center border-b border-border/50 pb-2.5">
+                  <span className="font-bold text-ink-muted text-[9px] uppercase tracking-wider">Layanan</span>
+                  <span className="font-bold text-ink text-xs">{app.treatmentName}</span>
                 </div>
-                <div className="flex justify-between items-center border-b border-[#F0F9FE]/50 pb-2.5">
-                  <span className="font-bold text-zinc-400 text-[9px] uppercase tracking-wider">Terapis Melayani</span>
-                  <span className="font-bold text-[#0C3B54] text-xs">{app.therapistName}</span>
+                <div className="flex justify-between items-center border-b border-border/50 pb-2.5">
+                  <span className="font-bold text-ink-muted text-[9px] uppercase tracking-wider">Terapis Melayani</span>
+                  <span className="font-bold text-ink text-xs">{app.therapistName}</span>
                 </div>
-                <div className="flex justify-between items-center border-b border-[#F0F9FE]/50 pb-2.5">
-                  <span className="font-bold text-zinc-400 text-[9px] uppercase tracking-wider">Jam Booking</span>
-                  <span className="font-bold text-[#0C3B54] text-xs font-mono">{app.timeSlot} - {app.duration}m</span>
+                <div className="flex justify-between items-center border-b border-border/50 pb-2.5">
+                  <span className="font-bold text-ink-muted text-[9px] uppercase tracking-wider">Jam Booking</span>
+                  <span className="font-bold text-ink text-xs font-mono">{app.timeSlot} - {app.duration}m</span>
                 </div>
-                <div className="flex justify-between items-center border-b border-[#F0F9FE]/50 pb-2.5">
-                  <span className="font-bold text-zinc-400 text-[9px] uppercase tracking-wider">Status Sekarang</span>
+                <div className="flex justify-between items-center border-b border-border/50 pb-2.5">
+                  <span className="font-bold text-ink-muted text-[9px] uppercase tracking-wider">Status Sekarang</span>
                   <span className={`text-[9px] font-bold px-2 py-0.5 rounded-md uppercase border ${
-                    currentStatus === 'Done' ? 'bg-emerald-50 text-[#244A3A] border-[#D2E3DB]' :
-                    currentStatus === 'Cancelled' ? 'bg-rose-50 text-rose-700 border-rose-200' :
-                    currentStatus === 'In Progress' ? 'bg-amber-50 text-amber-800 border-amber-200' :
-                    'bg-[#E3F5FE] text-[#0089CB] border-[#B9E7FE]/50'
+                    currentStatus === 'Done' ? 'bg-success-soft text-success-ink border-success-border' :
+                    currentStatus === 'Cancelled' ? 'bg-danger-soft text-danger-ink border-danger-border' :
+                    currentStatus === 'In Progress' ? 'bg-warning-soft text-warning-ink border-warning-border' :
+                    'bg-brand-soft text-ink-accent border-border-brand-soft'
                   }`}>
                     {currentStatus}
                   </span>
                 </div>
                 {rawApp?.notes && (
-                  <div className="bg-[#F0F9FE]/30 border border-[#CBEBFD]/50 rounded-xl p-3 space-y-1">
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">Catatan Khusus:</span>
-                    <p className="font-semibold text-zinc-600 text-xs leading-relaxed italic">"{rawApp.notes}"</p>
+                  <div className="bg-surface-dim/30 border border-border/50 rounded-xl p-3 space-y-1">
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-ink-muted">Catatan Khusus:</span>
+                    <p className="font-semibold text-ink-body text-xs leading-relaxed italic">"{rawApp.notes}"</p>
                   </div>
                 )}
               </div>
 
               {/* Actions Footer */}
-              <div className="pt-3 border-t border-[#CBEBFD]/60 flex flex-col gap-2">
+              <div className="pt-3 border-t border-border/60 flex flex-col gap-2">
                 {currentStatus !== 'Done' && currentStatus !== 'Cancelled' && (
                   <button
                     type="button"
@@ -802,7 +798,7 @@ export default function AppointmentsView({
                       }
                       setSelectedAppIdForAction(null);
                     }}
-                    className="w-full bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 transition-colors font-bold py-2 rounded-xl text-center cursor-pointer text-xs"
+                    className="w-full bg-surface hover:bg-danger-soft text-danger-ink border border-danger-border transition-colors font-bold py-2 rounded-xl text-center cursor-pointer text-xs"
                   >
                     Batalkan Reservasi
                   </button>
@@ -811,7 +807,7 @@ export default function AppointmentsView({
                 <button
                   type="button"
                   onClick={() => setSelectedAppIdForAction(null)}
-                  className="w-full bg-white hover:bg-zinc-50 text-zinc-500 border border-[#CBEBFD] transition-colors font-bold py-2 rounded-xl text-center cursor-pointer text-xs"
+                  className="w-full bg-surface hover:bg-surface-dim text-ink-muted border border-border transition-colors font-bold py-2 rounded-xl text-center cursor-pointer text-xs"
                 >
                   Kembali
                 </button>

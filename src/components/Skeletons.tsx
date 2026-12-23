@@ -2,14 +2,14 @@ import React from 'react';
 
 // Common shimmering base element
 const ShimmerBlock = ({ className = '' }: { className?: string }) => (
-  <div className={`bg-stone-200/70 animate-pulse rounded ${className}`} />
+  <div className={`bg-surface-hover animate-pulse rounded ${className}`} />
 );
 
 export function DashboardSkeleton() {
   return (
     <div className="space-y-6" id="dashboard-skeleton">
       {/* 1. Sync Status Notice Bar */}
-      <div className="p-4 rounded-xl border border-l-4 border-l-stone-300 border-stone-200 bg-stone-50/50 flex items-start gap-3 shadow-sm">
+      <div className="p-4 rounded-xl border border-l-4 border-l-border border-border bg-surface-dim flex items-start gap-3 shadow-sm">
         <ShimmerBlock className="w-5 h-5 rounded-full flex-shrink-0 mt-0.5" />
         <div className="flex-grow space-y-2">
           <ShimmerBlock className="w-1/4 h-3.5" />
@@ -19,14 +19,14 @@ export function DashboardSkeleton() {
 
       {/* 2. Operational Control Section */}
       <section className="space-y-4">
-        <div className="flex items-center gap-2 border-b border-[#B9E7FE] pb-1.5">
+        <div className="flex items-center gap-2 border-b border-border pb-1.5">
           <ShimmerBlock className="w-4 h-4" />
           <ShimmerBlock className="w-28 h-3.5" />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Shift card skeleton */}
-          <div className="bg-white border border-[#B9E7FE] rounded-xl p-5 shadow-sm space-y-4 flex flex-col justify-between min-h-[160px]">
+          <div className="bg-surface border border-border rounded-xl p-5 shadow-sm space-y-4 flex flex-col justify-between min-h-[160px]">
             <div className="flex justify-between items-start">
               <div className="flex items-center gap-2">
                 <ShimmerBlock className="w-8 h-8 rounded-lg" />
@@ -37,14 +37,14 @@ export function DashboardSkeleton() {
               </div>
               <ShimmerBlock className="w-12 h-4 rounded-full" />
             </div>
-            <div className="border-t border-[#F4FAFD] pt-3 space-y-2">
+            <div className="border-t border-[#FAFAFA] pt-3 space-y-2">
               <ShimmerBlock className="w-full h-3" />
               <ShimmerBlock className="w-3/4 h-3" />
             </div>
           </div>
 
           {/* Queue card skeleton */}
-          <div className="bg-white border border-[#B9E7FE] rounded-xl p-5 shadow-sm space-y-4 flex flex-col justify-between min-h-[160px]">
+          <div className="bg-surface border border-border rounded-xl p-5 shadow-sm space-y-4 flex flex-col justify-between min-h-[160px]">
             <div className="flex justify-between items-start">
               <div className="flex items-center gap-2">
                 <ShimmerBlock className="w-8 h-8 rounded-lg" />
@@ -65,7 +65,7 @@ export function DashboardSkeleton() {
 
       {/* 3. Business Intelligence Insights Section */}
       <section className="space-y-4">
-        <div className="flex items-center gap-2 border-b border-[#B9E7FE] pb-1.5">
+        <div className="flex items-center gap-2 border-b border-border pb-1.5">
           <ShimmerBlock className="w-4 h-4" />
           <ShimmerBlock className="w-36 h-3.5" />
         </div>
@@ -73,7 +73,7 @@ export function DashboardSkeleton() {
         {/* Metrics Bento Row */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="bg-white border border-[#B9E7FE] rounded-xl p-6 shadow-sm flex flex-col justify-between h-44">
+            <div key={i} className="bg-surface border border-border rounded-xl p-6 shadow-sm flex flex-col justify-between h-44">
               <div className="flex justify-between items-start">
                 <ShimmerBlock className="w-10 h-10 rounded-lg" />
                 <ShimmerBlock className="w-12 h-4 rounded-full" />
@@ -90,9 +90,9 @@ export function DashboardSkeleton() {
         {/* Middle Splits & Demographics & Bookings */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="bg-white border border-[#B9E7FE] rounded-xl p-5 shadow-sm space-y-4 min-h-[220px] flex flex-col justify-between">
+            <div key={i} className="bg-surface border border-border rounded-xl p-5 shadow-sm space-y-4 min-h-[220px] flex flex-col justify-between">
               <div className="space-y-3">
-                <ShimmerBlock className="w-1/2 h-3.5 border-b border-[#B9E7FE] pb-2" />
+                <ShimmerBlock className="w-1/2 h-3.5 border-b border-border pb-2" />
                 <div className="space-y-2.5 pt-1">
                   <ShimmerBlock className="w-full h-3" />
                   <ShimmerBlock className="w-5/6 h-3" />
@@ -107,28 +107,28 @@ export function DashboardSkeleton() {
         {/* Bottom charts grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Chart placeholder */}
-          <div className="lg:col-span-2 bg-white border border-[#B9E7FE] rounded-xl p-5 shadow-sm min-h-[300px] flex flex-col justify-between">
-            <div className="flex justify-between items-center mb-4 border-b border-[#B9E7FE] pb-2">
+          <div className="lg:col-span-2 bg-surface border border-border rounded-xl p-5 shadow-sm min-h-[300px] flex flex-col justify-between">
+            <div className="flex justify-between items-center mb-4 border-b border-border pb-2">
               <ShimmerBlock className="w-1/3 h-4" />
               <ShimmerBlock className="w-28 h-6 rounded-lg" />
             </div>
             <div className="flex-1 flex items-center justify-center p-4">
               {/* Fake SVG Line chart shimmer */}
-              <div className="w-full h-40 border-l border-b border-[#B9E7FE] relative flex items-end justify-between p-2">
+              <div className="w-full h-40 border-l border-b border-border relative flex items-end justify-between p-2">
                 {[20, 40, 60, 30, 80, 50, 90, 70, 45, 60, 85, 95].map((h, idx) => (
-                  <div key={idx} className="w-4 bg-stone-200/50 rounded-t animate-pulse" style={{ height: `${h}%` }} />
+                  <div key={idx} className="w-4 bg-surface-hover rounded-t animate-pulse" style={{ height: `${h}%` }} />
                 ))}
               </div>
             </div>
-            <div className="mt-4 pt-3 border-t border-[#B9E7FE]/60 flex justify-between">
+            <div className="mt-4 pt-3 border-t border-border/60 flex justify-between">
               <ShimmerBlock className="w-1/2 h-3" />
               <ShimmerBlock className="w-1/4 h-3" />
             </div>
           </div>
 
           {/* Donut placeholder */}
-          <div className="bg-white border border-[#B9E7FE] rounded-xl p-5 shadow-sm flex flex-col justify-between min-h-[300px]">
-            <div className="border-b border-[#B9E7FE] pb-2 mb-3">
+          <div className="bg-surface border border-border rounded-xl p-5 shadow-sm flex flex-col justify-between min-h-[300px]">
+            <div className="border-b border-border pb-2 mb-3">
               <ShimmerBlock className="w-2/3 h-4" />
             </div>
             <div className="flex flex-col items-center justify-center py-2 flex-grow space-y-4">
@@ -161,9 +161,9 @@ export function CustomerDBSkeleton() {
       </div>
 
       {/* 2. Main Table Card */}
-      <div className="bg-white border border-[#B9E7FE] rounded-xl shadow-sm overflow-hidden">
+      <div className="bg-surface border border-border rounded-xl shadow-sm overflow-hidden">
         {/* Search header bar */}
-        <div className="p-4 border-b border-[#B9E7FE] bg-[#F4FAFD] flex items-center justify-between">
+        <div className="p-4 border-b border-border bg-background flex items-center justify-between">
           <ShimmerBlock className="w-72 h-8 rounded-full" />
           <ShimmerBlock className="w-40 h-6 rounded-full" />
         </div>
@@ -172,7 +172,7 @@ export function CustomerDBSkeleton() {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#F4FAFD]/50 border-b border-[#B9E7FE]">
+              <tr className="bg-background/50 border-b border-border">
                 <th className="py-3 px-6"><ShimmerBlock className="w-24 h-3" /></th>
                 <th className="py-3 px-6"><ShimmerBlock className="w-24 h-3" /></th>
                 <th className="py-3 px-6"><ShimmerBlock className="w-24 h-3" /></th>
@@ -227,7 +227,7 @@ export function ReportsSkeleton() {
   return (
     <div className="space-y-6" id="reports-skeleton">
       {/* 1. Header */}
-      <div className="border-b border-[#B9E7FE] pb-4 flex justify-between items-center">
+      <div className="border-b border-border pb-4 flex justify-between items-center">
         <div className="space-y-2">
           <ShimmerBlock className="w-56 h-5" />
           <ShimmerBlock className="w-80 h-3" />
@@ -238,7 +238,7 @@ export function ReportsSkeleton() {
       {/* 2. Metrics summary blocks */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="bg-white border border-[#B9E7FE] rounded-xl p-4 shadow-sm space-y-3">
+          <div key={i} className="bg-surface border border-border rounded-xl p-4 shadow-sm space-y-3">
             <ShimmerBlock className="w-20 h-2.5" />
             <ShimmerBlock className="w-28 h-6" />
           </div>
@@ -246,8 +246,8 @@ export function ReportsSkeleton() {
       </div>
 
       {/* 3. Main Report area */}
-      <div className="bg-white border border-[#B9E7FE] rounded-xl p-5 shadow-sm space-y-4">
-        <div className="flex justify-between items-center pb-2 border-b border-stone-100">
+      <div className="bg-surface border border-border rounded-xl p-5 shadow-sm space-y-4">
+        <div className="flex justify-between items-center pb-2 border-b border-border">
           <ShimmerBlock className="w-40 h-4" />
           <div className="flex gap-2">
             <ShimmerBlock className="w-24 h-7 rounded" />
