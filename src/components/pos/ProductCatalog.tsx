@@ -27,13 +27,13 @@ export default function ProductCatalog({
       
       {/* Search Input */}
       <div className="relative mb-5">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#F9A8BF] w-4 h-4" />
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#B9E7FE] w-4 h-4" />
         <input
           type="text"
           placeholder="Cari layanan atau kategori di katalog..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full bg-white border border-[#FFE4EC] rounded-full py-3 pl-11 pr-4 text-xs font-semibold text-gray-700 placeholder-gray-300 focus:outline-none focus:border-[#F7477B] focus:ring-2 focus:ring-[rgba(247,71,123,0.10)] shadow-[0_2px_8px_rgba(247,71,123,0.06)] transition-all duration-150"
+          className="w-full bg-white border border-[#B9E7FE] rounded-full py-3 pl-11 pr-4 text-xs font-semibold text-gray-700 placeholder-gray-300 focus:outline-none focus:border-[#0089CB] focus:ring-2 focus:ring-[rgba(0,137,203,0.10)] shadow-[0_2px_8px_rgba(0,137,203,0.06)] transition-all duration-150"
         />
       </div>
 
@@ -41,8 +41,8 @@ export default function ProductCatalog({
         {/* Catalog Header */}
         <div className="flex justify-between items-center">
           <div>
-            <h2 className="text-sm font-extrabold text-[#C0365A] flex items-center gap-2 relative">
-              <ShoppingBag className="w-4 h-4 text-[#F7477B]" />
+            <h2 className="text-sm font-extrabold text-[#006396] flex items-center gap-2 relative">
+              <ShoppingBag className="w-4 h-4 text-[#0089CB]" />
               Katalog Layanan
               <span className="absolute text-[0.1px] opacity-1 text-transparent select-none pointer-events-none" style={{ fontSize: '0.1px', color: 'transparent' }}>Select Treatment Catalog</span>
             </h2>
@@ -51,7 +51,7 @@ export default function ProductCatalog({
 
           <button
             onClick={onOpenCloseShift}
-            className="bg-[#FFF0F5] text-[#C0365A] border border-[#FFE4EC] hover:bg-[#F7477B] hover:text-white hover:border-[#F7477B] font-bold px-4 py-2 rounded-full text-[10px] uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-[0_2px_8px_rgba(247,71,123,0.06)]"
+            className="bg-[#E3F5FE] text-[#006396] border border-[#B9E7FE] hover:bg-[#0089CB] hover:text-white hover:border-[#0089CB] font-bold px-4 py-2 rounded-full text-[10px] uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-[0_2px_8px_rgba(0,137,203,0.06)]"
           >
             <Lock className="w-3.5 h-3.5" />
             Tutup Shift
@@ -60,12 +60,12 @@ export default function ProductCatalog({
 
         {/* Treatments Grid */}
         {filteredTreatments.length === 0 ? (
-          <div className="flex flex-col items-center justify-center p-12 bg-white border border-[#FFE4EC] rounded-2xl shadow-[0_2px_8px_rgba(247,71,123,0.06)] space-y-4 min-h-[300px] mt-2">
-            <div className="w-12 h-12 rounded-2xl bg-[#FFF0F5] flex items-center justify-center text-[#F7477B]">
+          <div className="flex flex-col items-center justify-center p-12 bg-white border border-[#B9E7FE] rounded-2xl shadow-[0_2px_8px_rgba(0,137,203,0.06)] space-y-4 min-h-[300px] mt-2">
+            <div className="w-12 h-12 rounded-2xl bg-[#E3F5FE] flex items-center justify-center text-[#0089CB]">
               <ShoppingBag className="w-5 h-5" />
             </div>
             <div className="text-center max-w-xs space-y-1">
-              <h3 className="text-xs font-bold text-[#C0365A]">Layanan Tidak Ditemukan</h3>
+              <h3 className="text-xs font-bold text-[#006396]">Layanan Tidak Ditemukan</h3>
               <p className="text-[10px] text-gray-400 leading-relaxed font-medium">
                 Tidak ada layanan yang cocok dengan pencarian "{searchTerm}". Coba gunakan kata kunci lainnya.
               </p>
@@ -92,16 +92,16 @@ export default function ProductCatalog({
                   }}
                   className={`relative bg-white border rounded-2xl p-4 flex flex-col justify-between h-40 transition-all duration-200 ${
                     treatment.availableOffline
-                      ? 'border-[#FFE4EC] hover:shadow-[0_8px_24px_rgba(247,71,123,0.12)] hover:border-[#F9A8BF] hover:-translate-y-0.5 cursor-pointer shadow-[0_2px_8px_rgba(247,71,123,0.06)]'
-                      : 'border-[#FFE4EC]/50 select-none opacity-70 shadow-none'
+                      ? 'border-[#B9E7FE] hover:shadow-[0_8px_24px_rgba(0,137,203,0.12)] hover:border-[#B9E7FE] hover:-translate-y-0.5 cursor-pointer shadow-[0_2px_8px_rgba(0,137,203,0.06)]'
+                      : 'border-[#B9E7FE]/50 select-none opacity-70 shadow-none'
                   }`}
                 >
                   <div className={treatment.availableOffline ? '' : 'opacity-40'}>
                     <div className="flex justify-between items-start mb-3">
-                      <div className="w-8 h-8 rounded-xl bg-[#FFF0F5] text-[#F7477B] flex items-center justify-center font-mono font-bold text-xs">
+                      <div className="w-8 h-8 rounded-xl bg-[#E3F5FE] text-[#0089CB] flex items-center justify-center font-mono font-bold text-xs">
                         {monogram}
                       </div>
-                      <span className="text-[9px] font-bold text-[#C0365A] uppercase tracking-wider bg-[#FFF0F5] px-2 py-0.5 rounded-full">
+                      <span className="text-[9px] font-bold text-[#006396] uppercase tracking-wider bg-[#E3F5FE] px-2 py-0.5 rounded-full">
                         {treatment.kategori}
                       </span>
                     </div>
@@ -111,7 +111,7 @@ export default function ProductCatalog({
                   </div>
 
                   <div className={`flex items-center justify-between mt-auto pt-2 ${treatment.availableOffline ? '' : 'opacity-40'}`}>
-                    <span className="text-xs font-extrabold text-[#C0365A] font-mono">
+                    <span className="text-xs font-extrabold text-[#006396] font-mono">
                       Rp {treatment.harga_jual.toLocaleString('id-ID')}
                     </span>
                     
@@ -120,8 +120,8 @@ export default function ProductCatalog({
                         onClick={(e) => { e.stopPropagation(); addToCart(treatment); }}
                         className={`min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer font-bold text-xs ${
                           inCart
-                            ? 'bg-[#F7477B] text-white shadow-[0_4px_12px_rgba(247,71,123,0.35)]'
-                            : 'bg-[#FFF0F5] border border-[#FFE4EC] text-[#F7477B] hover:bg-[#F7477B] hover:text-white hover:border-[#F7477B] hover:shadow-[0_4px_12px_rgba(247,71,123,0.30)]'
+                            ? 'bg-[#0089CB] text-white shadow-[0_4px_12px_rgba(0,137,203,0.35)]'
+                            : 'bg-[#E3F5FE] border border-[#B9E7FE] text-[#0089CB] hover:bg-[#0089CB] hover:text-white hover:border-[#0089CB] hover:shadow-[0_4px_12px_rgba(0,137,203,0.30)]'
                         }`}
                       >
                         {inCart ? (
@@ -135,8 +135,8 @@ export default function ProductCatalog({
 
                   {!treatment.availableOffline && (
                     <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] flex items-center justify-center rounded-2xl p-2 z-10">
-                      <div className="bg-[#FFF0F5] px-3 py-1.5 rounded-full border border-[#FFE4EC]">
-                        <span className="text-[9px] font-bold text-[#F7477B] uppercase tracking-widest leading-none">Offline Terkunci</span>
+                      <div className="bg-[#E3F5FE] px-3 py-1.5 rounded-full border border-[#B9E7FE]">
+                        <span className="text-[9px] font-bold text-[#0089CB] uppercase tracking-widest leading-none">Offline Terkunci</span>
                       </div>
                     </div>
                   )}

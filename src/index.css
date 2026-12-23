@@ -5,15 +5,15 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   
   /* ═══════════════════════════════════════════════
-     HOT PINK VIBRANT PALETTE — Referensi Kasir v2
+     CERULEAN SKY PALETTE (#0089CB / #B9E7FE)
      ═══════════════════════════════════════════════ */
   
   /* Core Brand */
-  --color-background: #FAFAFA;
+  --color-background: #F4FAFD;
   --color-surface: #FFFFFF;
-  --color-primary: #C0365A;          /* deep rose — text/icon primary */
-  --color-secondary: #F7477B;        /* hot pink vivid — CTA, active state */
-  --color-accent: #F9A8BF;           /* soft pink — subtle highlights */
+  --color-primary: #0089CB;          /* warna utama — CTA, active state, brand */
+  --color-secondary: #B9E7FE;        /* warna sekunder — soft highlight, border */
+  --color-accent: #B9E7FE;           /* soft sky blue — subtle highlights */
   
   /* Semantic */
   --color-success: #16A34A;
@@ -22,24 +22,24 @@
   --color-info: #0EA5E9;
   
   /* Surface system */
-  --color-border: #FFE4EC;
-  --color-on-background: #1A0A10;
-  --color-surface-dim: #FFF0F5;
-  --color-surface-hover: #FFF7FA;
+  --color-border: #B9E7FE;
+  --color-on-background: #082433;
+  --color-surface-dim: #E3F5FE;
+  --color-surface-hover: #F0F9FE;
   --color-error: #DC2626;
-  --color-tertiary: #F9A8BF;
+  --color-tertiary: #B9E7FE;
 
   /* Sidebar specific */
   --color-sidebar-bg: #FFFFFF;
-  --color-sidebar-active-bg: #FFF0F5;
-  --color-sidebar-active-text: #C0365A;
+  --color-sidebar-active-bg: #E3F5FE;
+  --color-sidebar-active-text: #006396;
   --color-sidebar-inactive-text: #6B7280;
   
-  /* Shadows — pink-tinted */
-  --shadow-premium-sm: 0 2px 8px rgba(247, 71, 123, 0.06);
-  --shadow-premium-md: 0 8px 24px rgba(247, 71, 123, 0.10), 0 2px 6px rgba(247, 71, 123, 0.06);
-  --shadow-premium-lg: 0 16px 48px rgba(247, 71, 123, 0.14), 0 4px 12px rgba(247, 71, 123, 0.08);
-  --shadow-premium-pink: 0 4px 20px rgba(247, 71, 123, 0.30);
+  /* Shadows — cerulean-tinted */
+  --shadow-premium-sm: 0 2px 8px rgba(0, 137, 203, 0.06);
+  --shadow-premium-md: 0 8px 24px rgba(0, 137, 203, 0.10), 0 2px 6px rgba(0, 137, 203, 0.06);
+  --shadow-premium-lg: 0 16px 48px rgba(0, 137, 203, 0.14), 0 4px 12px rgba(0, 137, 203, 0.08);
+  --shadow-premium-pink: 0 4px 20px rgba(0, 137, 203, 0.30);
 }
 
 /* Custom Scrollbar */
@@ -51,27 +51,27 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #F9A8BF;
+  background: #B9E7FE;
   border-radius: 10px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #F7477B;
+  background: #0089CB;
 }
 
 .shadow-plum {
-  box-shadow: 0 4px 12px rgba(247, 71, 123, 0.10);
+  box-shadow: 0 4px 12px rgba(0, 137, 203, 0.10);
 }
 
 .shadow-wellness {
-  box-shadow: 0 4px 12px rgba(247, 71, 123, 0.10);
+  box-shadow: 0 4px 12px rgba(0, 137, 203, 0.10);
 }
 
 /* =========================================================================
-   BUTTON UTILITIES — Hot Pink Design System v2
+   BUTTON UTILITIES — Cerulean Sky Design System
    ========================================================================= */
 
 .btn-primary {
-  background-color: #F7477B;
+  background-color: #0089CB;
   color: #FFFFFF;
   font-weight: 700;
   border-radius: 9999px;
@@ -80,7 +80,7 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   transition: all 0.2s ease;
-  box-shadow: 0 4px 14px rgba(247, 71, 123, 0.30);
+  box-shadow: 0 4px 14px rgba(0, 137, 203, 0.30);
   cursor: pointer;
   border: none;
   display: inline-flex;
@@ -89,14 +89,14 @@
 }
 
 .btn-primary:hover {
-  background-color: #C0365A;
-  box-shadow: 0 6px 20px rgba(247, 71, 123, 0.40);
+  background-color: #006396;
+  box-shadow: 0 6px 20px rgba(0, 137, 203, 0.40);
   transform: translateY(-1px);
 }
 
 .btn-primary:active {
   transform: translateY(0);
-  box-shadow: 0 2px 8px rgba(247, 71, 123, 0.25);
+  box-shadow: 0 2px 8px rgba(0, 137, 203, 0.25);
 }
 
 .btn-primary:disabled {
@@ -107,13 +107,13 @@
 }
 
 .btn-secondary {
-  background-color: #FFF0F5;
-  color: #C0365A;
+  background-color: #B9E7FE;
+  color: #006396;
   font-weight: 600;
   border-radius: 9999px;
   padding: 0.5rem 1.25rem;
   font-size: 0.75rem;
-  border: 1px solid #FFE4EC;
+  border: 1px solid #8CD5FB;
   transition: all 0.2s ease;
   cursor: pointer;
   display: inline-flex;
@@ -122,8 +122,8 @@
 }
 
 .btn-secondary:hover {
-  background-color: #FFE4EC;
-  border-color: #F9A8BF;
+  background-color: #9BDDFD;
+  border-color: #0089CB;
 }
 
 /* =========================================================================
@@ -133,21 +133,21 @@
 .card-premium {
   background: #FFFFFF;
   border-radius: 1rem;
-  border: 1px solid #FFE4EC;
-  box-shadow: 0 2px 8px rgba(247, 71, 123, 0.06);
+  border: 1px solid #B9E7FE;
+  box-shadow: 0 2px 8px rgba(0, 137, 203, 0.06);
   transition: box-shadow 0.2s ease, transform 0.2s ease;
 }
 
 .card-premium:hover {
-  box-shadow: 0 8px 24px rgba(247, 71, 123, 0.10);
+  box-shadow: 0 8px 24px rgba(0, 137, 203, 0.10);
   transform: translateY(-1px);
 }
 
 /* Input focus ring */
 .input-focus:focus {
   outline: none;
-  border-color: #F7477B;
-  box-shadow: 0 0 0 3px rgba(247, 71, 123, 0.12);
+  border-color: #0089CB;
+  box-shadow: 0 0 0 3px rgba(0, 137, 203, 0.12);
 }
 
 /* =========================================================================
