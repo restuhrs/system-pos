@@ -5,7 +5,7 @@ Prasyarat: **Node.js 18+** dan project **Supabase** aktif.
 ## 1. Instalasi & Environment
 
 ```bash
-git clone https://github.com/lan090/system-pos.git
+git clone https://github.com/restuhrs/system-pos.git
 cd system-pos
 git checkout develop
 npm install
