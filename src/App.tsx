@@ -492,7 +492,7 @@ export default function App() {
   const averageTicketSize = useMemo(() => selectAverageTicketSize(totalSalesToday, successTransactionsCount), [totalSalesToday, successTransactionsCount]);
   const paymentMethodSplits = useMemo(() => selectPaymentMethodSplits(onlineSalesData.rawTxs, offlineQueue), [onlineSalesData.rawTxs, offlineQueue]);
   const membershipTierCounts = useMemo(() => selectMembershipTierCounts(customers), [customers]);
-  const shiftSummary = useMemo(() => selectShiftSummary(activeShift, onlineSalesData.rawTxs), [activeShift, onlineSalesData.rawTxs]);
+  const shiftSummary = useMemo(() => selectShiftSummary(activeShift, onlineSalesData.rawTxs, offlineQueue), [activeShift, onlineSalesData.rawTxs, offlineQueue]);
   const bookingStats = useMemo(() => selectBookingStatistics(appointments), [appointments]);
   const systemDiagnostics = useMemo(() => selectSystemDiagnostics(userRole, systemSnapshot, clockDrift, integrityReport), [userRole, systemSnapshot, clockDrift, integrityReport]);
   const safeModeViewModel = useMemo(() => ({
@@ -1132,11 +1132,6 @@ export default function App() {
   };
 
   const handleNewTransaction = async (grandTotal: number, updatedCustomersList?: Customer[], appointmentId?: string) => {
-    // Fire event instantly for < 1ms dashboard update reactivity
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('pos-queue-updated'));
-    }
-
     if (isOnline) {
       if (updatedCustomersList) {
         setCustomers(updatedCustomersList);
@@ -1528,6 +1523,7 @@ export default function App() {
                 currentUser={currentUser}
                 isAuthReady={isAuthReady}
                 offlineQueue={offlineQueue}
+                onlineTransactions={onlineSalesData.rawTxs}
               />
             ) : (
               <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">

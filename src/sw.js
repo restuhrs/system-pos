@@ -343,6 +343,7 @@ async function backgroundSyncFlush() {
             offline_media: mut.payload.offline_media || null,
             status: mut.payload.status || 'Done',
             total_amount: mut.payload.total_amount,
+            shift_id: mut.payload.shift_id || null,
             created_at: mut.payload.created_at,
             synchronized_at: new Date().toISOString()
           })

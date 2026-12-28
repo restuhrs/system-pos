@@ -10,6 +10,9 @@ export interface SelectorOfflineQueueItem {
     total_amount?: number;
     customer_id?: string | null;
     service_ids?: string[];
+    payment_method?: 'Cash' | 'QRIS' | 'Bank Transfer' | null;
+    shift_id?: string | null;
+    status?: string;
     operator_name?: string;
     starting_cash?: number;
     actual_cash?: number;
@@ -23,6 +26,8 @@ export interface SelectorOnlineTransaction {
   total_amount: number;
   customer_id?: string | null;
   payment_method: 'Cash' | 'QRIS' | 'Bank Transfer';
+  shift_id?: string | null;
+  status?: string;
   created_at?: string;
   transaction_items?: Array<{ service_id: string }>;
 }
@@ -269,16 +274,18 @@ export function selectMembershipTierCounts(customers: any[]): { Platinum: number
 
 /**
  * Formulates the active cashier shift summary.
- * expected_cash = starting_cash + online Cash sales.
+ * expected_cash = starting_cash + shift Cash sales (online + pending offline, deduplicated).
  */
 export function selectShiftSummary(
   activeShift: any,
-  onlineTxs: SelectorOnlineTransaction[]
+  onlineTxs: SelectorOnlineTransaction[],
+  offlineQueue: SelectorOfflineQueueItem[] = []
 ): {
   id?: string;
   operatorName: string;
   shiftStatus: 'Open' | 'Closed';
   startingCash: number;
+  cashSales: number;
   expectedCash: number;
   shiftDuration: string;
 } {
@@ -288,22 +295,71 @@ export function selectShiftSummary(
       operatorName: '',
       shiftStatus: 'Closed',
       startingCash: 0,
+      cashSales: 0,
       expectedCash: 0,
       shiftDuration: '00:00'
     };
   }
 
-  const startingCash = Number(activeShift.starting_cash) || 0;
-  
-  // Calculate online cash transactions sum
-  let onlineCashSum = 0;
+  const startingCash = Math.max(0, Math.round(Number(activeShift.starting_cash) || 0));
+  const shiftStartMs = activeShift.start_time ? new Date(activeShift.start_time).getTime() : 0;
+  const seenTxIds = new Set<string>();
+
+  const belongsToShift = (txShiftId?: string | null, txCreatedAt?: string) => {
+    if (txShiftId && activeShift.id) {
+      return txShiftId === activeShift.id;
+    }
+    // Fallback untuk transaksi lama sebelum kolom shift_id diisi
+    if (shiftStartMs > 0) {
+      if (!txCreatedAt) return false;
+      const txMs = new Date(txCreatedAt).getTime();
+      return Number.isFinite(txMs) && txMs >= shiftStartMs;
+    }
+    return true;
+  };
+
+  const isExcludedStatus = (status?: string) =>
+    status === 'Voided' || status === 'Cancelled' || status === 'Refunded';
+
+  let cashSalesRaw = 0;
+  const collectCash = (
+    id: string | undefined,
+    paymentMethod: string | null | undefined,
+    status: string | undefined,
+    shiftId: string | null | undefined,
+    createdAt: string | undefined,
+    amount: unknown
+  ) => {
+    if (id && seenTxIds.has(id)) return;
+    if (id) seenTxIds.add(id);
+    if (isExcludedStatus(status)) return;
+    if (paymentMethod === 'Cash' && belongsToShift(shiftId, createdAt)) {
+      cashSalesRaw += Math.max(0, Number(amount) || 0);
+    }
+  };
+
   if (Array.isArray(onlineTxs)) {
-    onlineCashSum = onlineTxs
-      .filter(tx => tx.payment_method === 'Cash')
-      .reduce((sum, tx) => sum + Number(tx.total_amount), 0);
+    onlineTxs.forEach(tx =>
+      collectCash(tx.id, tx.payment_method, tx.status, tx.shift_id, tx.created_at, tx.total_amount)
+    );
   }
 
-  const expectedCash = startingCash + onlineCashSum;
+  if (Array.isArray(offlineQueue)) {
+    offlineQueue.forEach(item => {
+      if (item.type !== 'CREATE_TRANSACTION' || !item.metadata) return;
+      collectCash(
+        item.id,
+        item.metadata.payment_method,
+        item.metadata.status,
+        item.metadata.shift_id,
+        item.created_at,
+        item.metadata.total_amount
+      );
+    });
+  }
+
+  const cashSales = Math.round(cashSalesRaw);
+  const expectedCash = Math.round(startingCash + cashSales);
 
   // Calculate shift duration
   let shiftDuration = '00:00';
@@ -321,6 +377,7 @@ export function selectShiftSummary(
     operatorName: activeShift.operator_name || 'Kasir',
     shiftStatus: (activeShift.status as any) || 'Open',
     startingCash,
+    cashSales,
     expectedCash,
     shiftDuration
   };

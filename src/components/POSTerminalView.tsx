@@ -1,15 +1,17 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { RefreshCw, Banknote, AlertCircle, Sparkles } from 'lucide-react';
 import { Treatment, CartItem, Customer, Discount, CashShift, OfflineTransaction } from '../types';
-import { safeAddToQueue, saveActiveShift, loadActiveShift, clearActiveShift, openSecureDB, updateQueuedTransactionCustomer } from '../utils/storageEngine';
+import { safeAddToQueue, saveActiveShift, loadActiveShift, openSecureDB, updateQueuedTransactionCustomer } from '../utils/storageEngine';
 import { compressImage } from '../lib/imageCompressor';
 import { getFlag } from '../utils/featureFlags';
+import { selectShiftSummary, SelectorOnlineTransaction } from '../utils/dashboardSelectors';
 
 // Import newly refactored subcomponents
 import ProductCatalog from './pos/ProductCatalog';
 import CartPanel from './pos/CartPanel';
 import CustomerSelector from './pos/CustomerSelector';
 import ReceiptModal from './pos/ReceiptModal';
+import CloseShiftModal from './CloseShiftModal';
 
 type PaymentMethod = 'Cash' | 'QRIS' | 'Bank Transfer';
 type OfflineVerificationMode = 'sender' | 'photo';
@@ -34,6 +36,7 @@ interface POSTerminalViewProps {
   };
   isAuthReady: boolean;
   offlineQueue?: any[];
+  onlineTransactions?: SelectorOnlineTransaction[];
   isMobile?: boolean;
 }
 
@@ -57,6 +60,7 @@ export default function POSTerminalView({
   currentUser,
   isAuthReady,
   offlineQueue = [],
+  onlineTransactions = [],
   isMobile: _isMobile = false,
 }: POSTerminalViewProps) {
   const cleanCashierId = (currentUser?.id && currentUser.id !== 'undefined' && currentUser.id !== 'null' && currentUser.id.trim() !== '')
@@ -117,11 +121,25 @@ export default function POSTerminalView({
 
   const [activeAppointmentId, setActiveAppointmentId] = useState<string | undefined>(undefined);
 
-  // Void Flow States
-  const [lastTransactionId, setLastTransactionId] = useState<string | null>(null);
+  // Void Flow States (ID transaksi diturunkan dari lastTransactionMeta)
+  const [lastTransactionMeta, setLastTransactionMeta] = useState<{
+    id: string;
+    paymentMethod: PaymentMethod;
+    totalAmount: number;
+  } | null>(null);
+  const lastTransactionId = lastTransactionMeta?.id ?? null;
   const [voidReason, setVoidReason] = useState('');
   const [isVoiding, setIsVoiding] = useState(false);
   const [showVoidInput, setShowVoidInput] = useState(false);
+
+  // Pelacakan instan transaksi tunai sesi ini agar expected_cash akurat sebelum refetch selesai
+  const [sessionOnlineCashTxs, setSessionOnlineCashTxs] = useState<SelectorOnlineTransaction[]>([]);
+  const [sessionVoidedTxIds, setSessionVoidedTxIds] = useState<string[]>([]);
+
+  const resetShiftSessionState = () => {
+    setSessionOnlineCashTxs([]);
+    setSessionVoidedTxIds([]);
+  };
 
   // --- Shift / Cash Harian ---
   const [activeShift, setActiveShift] = useState<CashShift | null>(null);
@@ -129,7 +147,6 @@ export default function POSTerminalView({
 
   const [startingCashInput, setStartingCashInput] = useState('');
   const [operatorNameInput, setOperatorNameInput] = useState('');
-  const [actualCashInput, setActualCashInput] = useState('');
   const [isCloseShiftModalOpen, setIsCloseShiftModalOpen] = useState(false);
 
   // Restore activeShift from IndexedDB
@@ -183,25 +200,64 @@ export default function POSTerminalView({
     fetchCashShifts();
   }, [isAuthReady, activeShift?.id, isOnline]);
 
+  const parsedStartingCash = Number(startingCashInput.trim());
+  const isStartingCashValid = startingCashInput.trim() !== '' && Number.isFinite(parsedStartingCash) && parsedStartingCash >= 0;
   const isOperatorNameValid = operatorNameInput.trim().length >= 3;
-  const isOpenShiftReady = startingCashInput !== '' && isOperatorNameValid && !!isAuthReady;
+  const isOpenShiftReady = isStartingCashValid && isOperatorNameValid && !!isAuthReady;
+
+  const effectiveOnlineTransactions = useMemo(() => {
+    const voidedSet = new Set(sessionVoidedTxIds);
+    const filteredOnline = onlineTransactions.filter((tx) => !voidedSet.has(tx.id));
+    const filteredSession = sessionOnlineCashTxs.filter((tx) => !voidedSet.has(tx.id));
+    return [...filteredOnline, ...filteredSession];
+  }, [onlineTransactions, sessionOnlineCashTxs, sessionVoidedTxIds]);
+
+  // Satu sumber kebenaran hitung kas shift, identik dengan DashboardView
+  const currentShiftSummary = useMemo(
+    () => selectShiftSummary(activeShift, effectiveOnlineTransactions, offlineQueue),
+    [activeShift, effectiveOnlineTransactions, offlineQueue]
+  );
+
+  const persistExpectedCash = async (nextExpectedCash: number) => {
+    if (!activeShift?.id) return;
+    const roundedExpected = Math.max(0, Math.round(nextExpectedCash));
+    const updatedShift: CashShift = {
+      ...activeShift,
+      expected_cash: roundedExpected,
+    };
+    setActiveShift(updatedShift);
+    await saveActiveShift(updatedShift);
+
+    if (isOnline) {
+      try {
+        const { supabase } = await import('../lib/supabaseClient');
+        await supabase
+          .from('cash_shifts')
+          .update({ expected_cash: roundedExpected })
+          .eq('id', activeShift.id);
+      } catch (err) {
+        console.error('Failed to sync shift expected_cash on server:', err);
+      }
+    }
+  };
 
   const handleOpenShift = async () => {
     if (!isOpenShiftReady) return;
     const shiftId = crypto.randomUUID();
     const operatorName = operatorNameInput.trim();
-    const startingCash = parseFloat(startingCashInput);
+    const safeStartingCash = Math.max(0, Math.round(parsedStartingCash));
 
     const newShiftData: CashShift = {
       id: shiftId,
       cashier_id: cleanCashierId,
       operator_name: operatorName,
-      starting_cash: isNaN(startingCash) ? 0 : startingCash,
-      expected_cash: isNaN(startingCash) ? 0 : startingCash,
+      starting_cash: safeStartingCash,
+      expected_cash: safeStartingCash,
       status: 'Open',
       start_time: new Date().toISOString(),
     };
 
+    resetShiftSessionState();
     setActiveShift(newShiftData);
     await saveActiveShift(newShiftData);
 
@@ -229,55 +285,6 @@ export default function POSTerminalView({
       await safeAddToQueue({ type: 'CREATE_CASH_SHIFT', payload });
       onRefreshQueues();
     }
-
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('shift-updated'));
-    }
-  };
-
-  const handleCloseShift = async () => {
-    if (!activeShift?.id || !actualCashInput || !isAuthReady) return;
-
-    const actualCash = parseFloat(actualCashInput);
-    const expectedCash = activeShift.expected_cash;
-
-    const payload = {
-      id: activeShift.id,
-      end_time: new Date().toISOString(),
-      actual_cash: isNaN(actualCash) ? 0 : actualCash,
-      expected_cash: isNaN(expectedCash) ? 0 : expectedCash,
-      status: 'Closed'
-    };
-
-    if (isOnline) {
-      try {
-        const { supabase } = await import('../lib/supabaseClient');
-        const { error } = await supabase
-          .from('cash_shifts')
-          .update({
-            end_time: payload.end_time,
-            actual_cash: payload.actual_cash,
-            expected_cash: payload.expected_cash,
-            status: 'Closed'
-          })
-          .eq('id', payload.id);
-
-        if (error) throw error;
-      } catch (err: any) {
-        console.error('Failed to close shift, queuing offline:', err);
-        await safeAddToQueue({ type: 'CLOSE_CASH_SHIFT', payload });
-        onRefreshQueues();
-      }
-    } else {
-      await safeAddToQueue({ type: 'CLOSE_CASH_SHIFT', payload });
-      onRefreshQueues();
-    }
-
-    await clearActiveShift();
-    setActiveShift(null);
-    setOperatorNameInput('');
-    setActualCashInput('');
-    setIsCloseShiftModalOpen(false);
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('shift-updated'));
@@ -481,6 +488,7 @@ export default function POSTerminalView({
       offline_media: requiresOfflineVerification && offlineVerificationMode === 'photo' && compressedImageMeta ? compressedImageMeta.base64 : undefined,
       status: 'Done',
       total_amount: grandTotal,
+      shift_id: activeShift?.id || null,
       created_at: nowIso,
       cart: cartItems,
       items: cartItems.map(item => ({
@@ -495,6 +503,7 @@ export default function POSTerminalView({
     }
 
     let updatedCusts = [...customers];
+    let syncedOnline = false;
 
     if (isOnline) {
       try {
@@ -514,6 +523,7 @@ export default function POSTerminalView({
           offline_media: tx.offline_media || null,
           status: 'Draft',
           total_amount: tx.total_amount,
+          shift_id: tx.shift_id || null,
           created_at: tx.created_at
         });
 
@@ -538,6 +548,8 @@ export default function POSTerminalView({
           .eq('id', tx.id);
         if (statusErr) throw statusErr;
 
+        syncedOnline = true;
+
         if (tx.appointment_id) {
           const payload = { status: 'Done' };
           await supabase.from('appointments').update(payload).eq('id', tx.appointment_id);
@@ -558,22 +570,45 @@ export default function POSTerminalView({
           });
         }
 
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('global-sync-complete'));
-        }
-
       } catch (err) {
         console.error('Online checkout failed, queuing offline:', err);
         await safeAddToQueue({ type: 'CREATE_TRANSACTION', payload: tx });
-        onRefreshQueues();
       }
     } else {
       await safeAddToQueue({ type: 'CREATE_TRANSACTION', payload: tx });
+    }
+
+    if (paymentMethod === 'Cash' && activeShift) {
+      if (syncedOnline) {
+        setSessionOnlineCashTxs((prev) => [
+          ...prev,
+          {
+            id: tx.id,
+            total_amount: tx.total_amount,
+            payment_method: 'Cash',
+            shift_id: tx.shift_id,
+            created_at: tx.created_at,
+          },
+        ]);
+      }
+      await persistExpectedCash(currentShiftSummary.expectedCash + grandTotal);
+    }
+
+    // Satu sinyal revalidasi setelah transaksi dan expected_cash tersimpan konsisten
+    if (syncedOnline) {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('global-sync-complete'));
+      }
+    } else {
       onRefreshQueues();
     }
 
     onAddTransaction(grandTotal, updatedCusts, activeAppointmentId);
-    setLastTransactionId(tx.id);
+    setLastTransactionMeta({
+      id: tx.id,
+      paymentMethod,
+      totalAmount: grandTotal,
+    });
     if (CHECKOUT_V2_ENABLED) {
       setCapturedCustomerName('Walk-in Guest');
       setCaptureName('');
@@ -693,7 +728,7 @@ export default function POSTerminalView({
     setSenderName('');
     setCompressedImageMeta(null);
     setActiveAppointmentId(undefined);
-    setLastTransactionId(null);
+    setLastTransactionMeta(null);
     setVoidReason('');
     setShowVoidInput(false);
   };
@@ -712,6 +747,21 @@ export default function POSTerminalView({
         }).eq('id', lastTransactionId);
 
         if (error) throw error;
+
+        setSessionVoidedTxIds((prev) => [...prev, lastTransactionId]);
+        setSessionOnlineCashTxs((prev) => prev.filter((item) => item.id !== lastTransactionId));
+
+        if (lastTransactionMeta?.paymentMethod === 'Cash' && activeShift) {
+          const nextExpected = Math.max(
+            activeShift.starting_cash,
+            currentShiftSummary.expectedCash - lastTransactionMeta.totalAmount
+          );
+          await persistExpectedCash(nextExpected);
+        }
+
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('global-sync-complete'));
+        }
         alert('Transaksi berhasil di-void.');
       } else {
         alert('Anda sedang offline. Void hanya dapat dilakukan secara online.');
@@ -783,6 +833,7 @@ export default function POSTerminalView({
               <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-bold text-brand-text">Rp</span>
               <input
                 type="number"
+                min={0}
                 id="starting-cash-input"
                 value={startingCashInput}
                 onChange={(e) => setStartingCashInput(e.target.value)}
@@ -1016,51 +1067,20 @@ export default function POSTerminalView({
         handleSaveCapture={handleSaveCapture}
       />
 
-      {/* Close Shift Confirmation overlay */}
-      {isCloseShiftModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-[#0D2430]/40 backdrop-blur-md" onClick={() => setIsCloseShiftModalOpen(false)} />
-          <div className="relative bg-surface text-ink max-w-sm w-full rounded-3xl p-6 shadow-premium-lg border border-border anim-zoom-in">
-            <h3 className="text-base font-bold text-ink mb-2 flex items-center gap-2">
-              <Banknote className="w-5 h-5 text-brand-text" />
-              Tutup Shift Harian
-            </h3>
-            <p className="text-xs text-ink-muted font-semibold mb-5">
-              Masukkan jumlah uang tunai fisik riil di dalam laci kasir saat ini untuk mengakhiri sesi.
-            </p>
-
-            <div className="space-y-2 text-left mb-6">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-ink">Saldo Fisik Kas Riil</label>
-              <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-bold text-ink/75">Rp</span>
-                <input
-                  type="number"
-                  value={actualCashInput}
-                  onChange={(e) => setActualCashInput(e.target.value)}
-                  placeholder="0"
-                  className="w-full min-h-[48px] bg-surface-dim border border-border rounded-xl py-3.5 pl-10 pr-4 text-xs font-mono text-ink focus:outline-none focus:border-[#0089CB] transition-all"
-                />
-              </div>
-            </div>
-
-            <div className="flex gap-3 font-sans">
-              <button
-                onClick={() => setIsCloseShiftModalOpen(false)}
-                className="flex-1 min-h-[48px] bg-surface border border-border text-ink font-bold uppercase tracking-wider text-[10px] py-2.5 rounded-xl hover:bg-surface-dim/50 transition-colors cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                onClick={handleCloseShift}
-                disabled={!actualCashInput}
-                className="flex-1 min-h-[48px] bg-[#C85C5C] text-white font-bold uppercase tracking-wider text-[10px] py-2.5 rounded-xl hover:bg-red-700 shadow-premium-sm transition-all disabled:opacity-50 cursor-pointer"
-              >
-                Tutup Shift
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Close Shift Confirmation overlay (komponen bersama dengan Dashboard) */}
+      <CloseShiftModal
+        isOpen={isCloseShiftModalOpen}
+        onClose={() => setIsCloseShiftModalOpen(false)}
+        shiftSummary={currentShiftSummary}
+        isOnline={isOnline}
+        canSubmit={isAuthReady}
+        onRefreshQueues={onRefreshQueues}
+        onClosed={() => {
+          setActiveShift(null);
+          resetShiftSessionState();
+          setOperatorNameInput('');
+        }}
+      />
     </div>
   );
 }

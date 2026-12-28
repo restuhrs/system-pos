@@ -24,7 +24,7 @@ import {
   UserCheck,
   CheckCircle2
 } from 'lucide-react';
-import { safeAddToQueue, clearActiveShift } from '../utils/storageEngine';
+import CloseShiftModal from './CloseShiftModal';
 
 interface DashboardViewProps {
   userRole: 'Owner/Manager' | 'Kasir/Front Desk' | 'Terapis';
@@ -56,6 +56,7 @@ interface DashboardViewProps {
     operatorName: string;
     shiftStatus: 'Open' | 'Closed';
     startingCash: number;
+    cashSales?: number;
     expectedCash: number;
     shiftDuration: string;
   };
@@ -161,8 +162,6 @@ export default function DashboardView({
 
   const [hoveredSlice, setHoveredSlice] = useState<number | null>(null);
   const [isCloseShiftModalOpen, setIsCloseShiftModalOpen] = useState(false);
-  const [actualCashInput, setActualCashInput] = useState('');
-  const [confirmChecked, setConfirmChecked] = useState(false);
   const [isSystemDiagnosticsOpen, setIsSystemDiagnosticsOpen] = useState(false);
   const [timeScale, setTimeScale] = useState<'keseluruhan' | 'harian' | 'mingguan' | 'bulanan' | 'tahunan'>('keseluruhan');
 
@@ -398,49 +397,6 @@ export default function DashboardView({
 
   // Compute offset for donut slices
   let accumulatedPercentage = 0;
-
-  // Variance calculation for shift closure
-  const calculatedVariance = useMemo(() => {
-    const actual = parseFloat(actualCashInput) || 0;
-    const expected = shiftSummary?.expectedCash || 0;
-    return actual - expected;
-  }, [actualCashInput, shiftSummary]);
-
-  const handleConfirmCloseShift = async () => {
-    if (!shiftSummary?.id) return;
-    const actualCash = parseFloat(actualCashInput);
-    if (isNaN(actualCash)) return;
-
-    const payload = {
-      id: shiftSummary.id,
-      end_time: new Date().toISOString(),
-      actual_cash: actualCash,
-      expected_cash: shiftSummary.expectedCash,
-      status: 'Closed'
-    };
-
-    try {
-      // 1. Queue CLOSE_CASH_SHIFT mutation offline-safe
-      await safeAddToQueue({ type: 'CLOSE_CASH_SHIFT', payload });
-      
-      // 2. Clear local active shift cache
-      await clearActiveShift();
-
-      // 3. Close modal and clean up inputs
-      setIsCloseShiftModalOpen(false);
-      setActualCashInput('');
-      setConfirmChecked(false);
-
-      // 4. Dispatch shift update signals for hooks revalidation
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('shift-updated'));
-        window.dispatchEvent(new CustomEvent('pos-queue-updated'));
-      }
-    } catch (err) {
-      console.error('Failed to close shift from dashboard:', err);
-      alert('Gagal menutup shift. Silakan coba lagi.');
-    }
-  };
 
   // Sync status configuration mapping
   const syncStatusConfig = {
@@ -895,11 +851,7 @@ export default function DashboardView({
                     <span className="text-sm font-bold text-brand-text font-mono">Rp {shiftSummary.expectedCash.toLocaleString('id-ID')}</span>
                   </div>
                   <button 
-                    onClick={() => {
-                      setActualCashInput('');
-                      setConfirmChecked(false);
-                      setIsCloseShiftModalOpen(true);
-                    }}
+                    onClick={() => setIsCloseShiftModalOpen(true)}
                     className="bg-primary text-white hover:bg-opacity-90 text-xs font-bold uppercase tracking-wider px-4 min-h-[48px] rounded-xl transition-all shadow-premium-sm cursor-pointer"
                   >
                     Tutup Shift
@@ -1068,109 +1020,13 @@ export default function DashboardView({
       )}
 
       {/* ────────────────── SHIFT CLOSE DOUBLE CONFIRMATION MODAL ────────────────── */}
-      {isCloseShiftModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-[#0D2430]/40 backdrop-blur-md" onClick={() => setIsCloseShiftModalOpen(false)} />
-          
-          <div className="relative bg-surface border border-border max-w-md w-full rounded-3xl p-6 shadow-premium-lg overflow-hidden">
-            <div className="flex justify-between items-center pb-3 border-b border-border">
-              <h3 className="text-base font-bold text-ink flex items-center gap-1.5">
-                <Lock className="w-4 h-4 text-brand-text" />
-                Konfirmasi Tutup Shift
-              </h3>
-              <button onClick={() => setIsCloseShiftModalOpen(false)} className="text-ink-muted hover:text-ink-body font-bold min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full hover:bg-surface-dim cursor-pointer">
-                ✕
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-4">
-              <div className="bg-surface-dim p-4 rounded-2xl border border-border space-y-3 text-xs font-semibold text-ink">
-                <div className="flex justify-between items-center">
-                  <span className="text-ink-muted font-normal">Operator Sesi:</span>
-                  <span className="font-bold">{shiftSummary.operatorName}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-ink-muted font-normal">Modal Awal:</span>
-                  <span className="font-bold font-mono">Rp {shiftSummary.startingCash.toLocaleString('id-ID')}</span>
-                </div>
-                <div className="flex justify-between items-center border-t border-border pt-2">
-                  <span className="text-ink-muted font-normal font-bold">Ekspektasi Uang di Laci:</span>
-                  <span className="font-bold text-brand-text font-mono text-sm">Rp {shiftSummary.expectedCash.toLocaleString('id-ID')}</span>
-                </div>
-              </div>
-
-              {/* Input Actual Cash */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-wider text-ink-muted">
-                  Uang Tunai Fisik Aktual di Laci (Rupiah)
-                </label>
-                <div className="relative rounded-xl shadow-premium-sm">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                    <span className="text-ink-muted text-sm font-bold">Rp</span>
-                  </div>
-                  <input
-                    type="number"
-                    value={actualCashInput}
-                    onChange={(e) => setActualCashInput(e.target.value)}
-                    className="w-full min-h-[48px] bg-surface-dim border border-border rounded-xl pl-9 pr-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-[#0089CB] font-mono text-ink"
-                    placeholder="Masukkan jumlah fisik kas laci..."
-                  />
-                </div>
-              </div>
-
-              {/* Variance display */}
-              {actualCashInput.trim() !== '' && (
-                <div className="flex justify-between items-center p-3 rounded-xl border text-xs font-bold font-mono bg-surface-dim border-border text-ink">
-                  <span>Selisih (Variance):</span>
-                  <span className={`${
-                    calculatedVariance === 0 ? 'text-[#4F8A6B]' :
-                    calculatedVariance > 0 ? 'text-[#4F8A6B]' : 'text-[#C85C5C]'
-                  }`}>
-                    {calculatedVariance === 0 ? 'Sesuai (Rp 0)' :
-                     calculatedVariance > 0 ? `Surplus +Rp ${calculatedVariance.toLocaleString('id-ID')}` :
-                     `Defisit -Rp ${Math.abs(calculatedVariance).toLocaleString('id-ID')}`}
-                  </span>
-                </div>
-              )}
-
-              {/* Checkbox Gate */}
-              <div className="flex items-start gap-2.5 pt-2 select-none">
-                <input
-                  type="checkbox"
-                  id="confirm-close-check"
-                  checked={confirmChecked}
-                  onChange={(e) => setConfirmChecked(e.target.checked)}
-                  className="mt-0.5 rounded text-primary focus:ring-primary w-3.5 h-3.5 cursor-pointer"
-                />
-                <label htmlFor="confirm-close-check" className="text-xs font-semibold text-ink-muted leading-tight cursor-pointer">
-                  Saya mengonfirmasi bahwa penghitungan uang kas fisik aktual di laci kasir telah sesuai dengan isian di atas.
-                </label>
-              </div>
-            </div>
-
-            <div className="mt-6 flex gap-3">
-              <button
-                onClick={() => setIsCloseShiftModalOpen(false)}
-                className="flex-1 min-h-[48px] bg-surface border border-border text-ink-muted hover:bg-surface-dim/50 text-xs font-bold uppercase tracking-wider py-3 rounded-xl transition-all cursor-pointer text-center"
-              >
-                Batalkan
-              </button>
-              <button
-                onClick={handleConfirmCloseShift}
-                disabled={!confirmChecked || actualCashInput.trim() === ''}
-                className={`flex-1 min-h-[48px] text-xs font-bold uppercase tracking-wider py-3 rounded-xl transition-all text-center flex items-center justify-center gap-1.5 cursor-pointer ${
-                  confirmChecked && actualCashInput.trim() !== ''
-                    ? 'bg-primary text-white hover:bg-opacity-95 shadow-premium-sm'
-                    : 'bg-surface-dim border border-border text-zinc-300 cursor-not-allowed'
-                }`}
-              >
-                <Lock className="w-3.5 h-3.5" />
-                Tutup Shift
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <CloseShiftModal
+        isOpen={isCloseShiftModalOpen}
+        onClose={() => setIsCloseShiftModalOpen(false)}
+        shiftSummary={shiftSummary}
+        isOnline={isOnline}
+        requireConfirmation
+      />
     </div>
   );
 }

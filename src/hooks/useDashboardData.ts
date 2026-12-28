@@ -126,6 +126,7 @@ export function useDashboardData(isOnline: boolean, userRole: string, isLoggedIn
           created_at,
           customer_id,
           payment_method,
+          shift_id,
           transaction_items (
             service_id,
             quantity

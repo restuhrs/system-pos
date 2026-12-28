@@ -117,6 +117,7 @@ export interface OfflineTransaction {
   offline_media?: string;  // Opsi B: base64 image (pre-upload)
   status: 'Draft' | 'Done';
   total_amount: number;
+  shift_id?: string | null;
   items: OfflineTransactionItem[];
   cart: any[];
   created_at: string;      // ISO — timestamp of original transaction
