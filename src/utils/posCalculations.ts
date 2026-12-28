@@ -1,6 +1,4 @@
-/**
- * Utilitas perhitungan murni untuk validasi dan selisih kas shift (uang laci).
- */
+import { CartItem, Discount } from '../types';
 
 export interface CashVarianceEvaluation {
   isValid: boolean;
@@ -10,10 +8,42 @@ export interface CashVarianceEvaluation {
   label: string;
 }
 
-/**
- * Memvalidasi input kas fisik aktual di laci dan menghitung selisih (variance)
- * terhadap ekspektasi uang di laci (expectedCash).
- */
+export function calculateCartSubtotal(cart: CartItem[]): number {
+  if (!Array.isArray(cart)) return 0;
+  return cart.reduce((sum, item) => {
+    const price = Math.max(0, Number(item?.treatment?.harga_jual) || 0);
+    const qty = Math.max(1, Math.floor(Number(item?.quantity) || 1));
+    return sum + price * qty;
+  }, 0);
+}
+
+// Diskon dibatasi <= subtotal agar selaras dengan trigger DB
+export function calculateDiscountAndTotal(
+  subtotal: number,
+  activeDiscount: Discount | null
+): { discountAmount: number; grandTotal: number } {
+  const safeSubtotal = Math.max(0, Number(subtotal) || 0);
+  const roundedSubtotal = Math.round(safeSubtotal);
+
+  if (!activeDiscount) {
+    return {
+      discountAmount: 0,
+      grandTotal: roundedSubtotal,
+    };
+  }
+
+  const rawRate = Math.max(0, Number(activeDiscount.nilai) || 0);
+  const rawDiscount =
+    activeDiscount.tipe === 'percentage'
+      ? (safeSubtotal * Math.min(100, rawRate)) / 100
+      : rawRate;
+
+  const discountAmount = Math.min(roundedSubtotal, Math.max(0, Math.round(rawDiscount)));
+  const grandTotal = Math.max(0, roundedSubtotal - discountAmount);
+
+  return { discountAmount, grandTotal };
+}
+
 export function evaluateCashVariance(
   actualCashInput: string,
   expectedCash: number

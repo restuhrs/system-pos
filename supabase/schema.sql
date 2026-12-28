@@ -392,43 +392,49 @@ DECLARE
     v_discount_amount NUMERIC(12,2) := 0.00;
     v_has_items BOOLEAN;
 BEGIN
-    -- Only recalculate for transactions with status 'Done'
-    IF NEW.status = 'Done' THEN
-        -- Check if there are any transaction items already inserted for this transaction
+    -- Hitung ulang hanya saat transaksi baru/berubah menjadi Done
+    IF NEW.status = 'Done' AND (TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM 'Done') THEN
         SELECT EXISTS (
-            SELECT 1 FROM transaction_items WHERE transaction_id = NEW.id
+            SELECT 1 FROM public.transaction_items WHERE transaction_id = NEW.id
         ) INTO v_has_items;
 
         IF v_has_items THEN
-            -- Sum up actual service prices from services table
-            SELECT COALESCE(SUM(s.harga_jual * COALESCE(ti.quantity, 1)), 0.00) INTO v_items_subtotal
-            FROM transaction_items ti
-            JOIN services s ON ti.service_id = s.id
+            SELECT COALESCE(
+                SUM(
+                    GREATEST(0, COALESCE(NULLIF(ti.price_at_sale, 0), s.harga_jual))
+                    * COALESCE(ti.quantity, 1)
+                ),
+                0.00
+            ) INTO v_items_subtotal
+            FROM public.transaction_items ti
+            JOIN public.services s ON ti.service_id = s.id
             WHERE ti.transaction_id = NEW.id;
 
-            -- Fetch discount rate from discounts table if discount_id is set
             IF NEW.discount_id IS NOT NULL THEN
                 SELECT nilai, tipe INTO v_discount_val, v_discount_type
-                FROM discounts
+                FROM public.discounts
                 WHERE id = NEW.discount_id AND is_active = TRUE;
 
                 IF FOUND THEN
                     IF v_discount_type = 'percentage' THEN
-                        v_discount_amount := ROUND(v_items_subtotal * v_discount_val / 100);
+                        v_discount_amount := ROUND(v_items_subtotal * LEAST(100, GREATEST(0, v_discount_val)) / 100);
                     ELSE
-                        v_discount_amount := ROUND(v_discount_val);
+                        v_discount_amount := ROUND(GREATEST(0, v_discount_val));
                     END IF;
                 END IF;
             END IF;
 
-            -- Enforce server-side rounding to nearest integer for IDR
+            v_discount_amount := LEAST(ROUND(v_items_subtotal), GREATEST(0, v_discount_amount));
             NEW.discount_amount := v_discount_amount;
-            NEW.total_amount := ROUND(v_items_subtotal - v_discount_amount);
+            NEW.total_amount := GREATEST(0, ROUND(v_items_subtotal - v_discount_amount));
+        ELSE
+            NEW.discount_amount := GREATEST(0, ROUND(COALESCE(NEW.discount_amount, 0)));
+            NEW.total_amount := GREATEST(0, ROUND(COALESCE(NEW.total_amount, 0)));
         END IF;
     END IF;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = public;
 
 DROP TRIGGER IF EXISTS trg_validate_transaction_total ON transactions;
 CREATE TRIGGER trg_validate_transaction_total

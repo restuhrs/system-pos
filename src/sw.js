@@ -14,6 +14,11 @@ import {
   sendTelemetry
 } from './utils/storageEngine';
 import { batchCoalesceMutations } from './utils/syncEngine';
+import {
+  extractTransactionItems,
+  buildTransactionHeader,
+  buildTransactionItemRows
+} from './utils/transactionPayload';
 
 // Global SW Crash Telemetry — harus SETELAH import (ES module spec)
 // Menangkap semua unhandled promise rejection di dalam service worker context
@@ -322,31 +327,26 @@ async function backgroundSyncFlush() {
         }
 
       } else if (mut.type === 'CREATE_TRANSACTION' || mut.type === 'UPDATE_TRANSACTION') {
-        // FIX: Direct REST upsert ke tabel transactions.
-        // RPC upsert_transaction tidak ada di schema — gunakan Prefer: resolution=merge-duplicates
-        // agar operasi ini idempoten dan aman untuk retry.
-        response = await fetch(`${supabaseUrl}/rest/v1/transactions`, {
+        const cartItems = extractTransactionItems(mut.payload);
+        const isCreateWithItems = mut.type === 'CREATE_TRANSACTION' && cartItems.length > 0;
+        const targetStatus = mut.payload.status || 'Done';
+        const txBody = buildTransactionHeader(mut.payload, {
+          status: isCreateWithItems ? 'Draft' : targetStatus,
+          synchronizedAt: new Date().toISOString()
+        });
+
+        const txEndpoint = isCreateWithItems
+          ? `${supabaseUrl}/rest/v1/transactions?select=id`
+          : `${supabaseUrl}/rest/v1/transactions`;
+        response = await fetch(txEndpoint, {
           method: 'POST',
           headers: {
             ...headers,
-            'Prefer': 'resolution=merge-duplicates,return=representation'
+            'Prefer': isCreateWithItems
+              ? 'resolution=ignore-duplicates,return=representation'
+              : 'resolution=merge-duplicates,return=representation'
           },
-          body: JSON.stringify({
-            id: mut.payload.id,
-            customer_id: mut.payload.customer_id,
-            processed_by: mut.payload.processed_by,
-            appointment_id: mut.payload.appointment_id || null,
-            discount_id: mut.payload.discount_id || null,
-            discount_amount: mut.payload.discount_amount || 0,
-            payment_method: mut.payload.payment_method,
-            offline_sender: mut.payload.offline_sender || null,
-            offline_media: mut.payload.offline_media || null,
-            status: mut.payload.status || 'Done',
-            total_amount: mut.payload.total_amount,
-            shift_id: mut.payload.shift_id || null,
-            created_at: mut.payload.created_at,
-            synchronized_at: new Date().toISOString()
-          })
+          body: JSON.stringify(txBody)
         });
 
         if (!response.ok) {
@@ -354,27 +354,59 @@ async function backgroundSyncFlush() {
           throw new Error(`Transaction upsert failed [${response.status}]: ${errBody}`);
         }
 
-        // Step B: Upsert cart items ke transaction_items
-        if (mut.payload.cart && mut.payload.cart.length > 0) {
-          const itemsToInsert = mut.payload.cart.map(item => ({
-            transaction_id: mut.payload.id,
-            service_id: item.service_id,
-            price_at_sale: item.harga_jual ?? item.price_at_sale,
-            quantity: item.quantity || 1
-          }));
+        if (isCreateWithItems) {
+          const insertedRows = await response.json().catch(() => []);
+          const encodedTxId = encodeURIComponent(mut.payload.id);
+          let shouldInsertItems = Array.isArray(insertedRows) && insertedRows.length > 0;
 
-          const itemResponse = await fetch(`${supabaseUrl}/rest/v1/transaction_items`, {
-            method: 'POST',
-            headers: {
-              ...headers,
-              'Prefer': 'resolution=merge-duplicates'
-            },
-            body: JSON.stringify(itemsToInsert)
-          });
+          // Cek item eksisting hanya saat retry
+          if (!shouldInsertItems) {
+            const existingCheck = await fetch(
+              `${supabaseUrl}/rest/v1/transaction_items?select=id&transaction_id=eq.${encodedTxId}&limit=1`,
+              { method: 'GET', headers }
+            );
+            if (!existingCheck.ok) {
+              const errBody = await existingCheck.text().catch(() => existingCheck.statusText);
+              throw new Error(`Cart items check failed [${existingCheck.status}]: ${errBody}`);
+            }
+            const existingItems = await existingCheck.json();
+            shouldInsertItems = !Array.isArray(existingItems) || existingItems.length === 0;
+          }
 
-          if (!itemResponse.ok) {
-            const errBody = await itemResponse.text().catch(() => itemResponse.statusText);
-            throw new Error(`Cart items push failed [${itemResponse.status}]: ${errBody}`);
+          if (shouldInsertItems) {
+            const itemResponse = await fetch(`${supabaseUrl}/rest/v1/transaction_items`, {
+              method: 'POST',
+              headers: {
+                ...headers,
+                'Prefer': 'return=minimal'
+              },
+              body: JSON.stringify(buildTransactionItemRows(mut.payload.id, cartItems))
+            });
+
+            if (!itemResponse.ok) {
+              const errBody = await itemResponse.text().catch(() => itemResponse.statusText);
+              throw new Error(`Cart items push failed [${itemResponse.status}]: ${errBody}`);
+            }
+          }
+
+          response = await fetch(
+            `${supabaseUrl}/rest/v1/transactions?id=eq.${encodedTxId}&status=neq.Done`,
+            {
+              method: 'PATCH',
+              headers: {
+                ...headers,
+                'Prefer': 'return=minimal'
+              },
+              body: JSON.stringify({
+                status: targetStatus,
+                synchronized_at: new Date().toISOString()
+              })
+            }
+          );
+
+          if (!response.ok) {
+            const errBody = await response.text().catch(() => response.statusText);
+            throw new Error(`Transaction finalize failed [${response.status}]: ${errBody}`);
           }
         }
       }

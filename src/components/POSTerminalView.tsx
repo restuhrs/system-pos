@@ -5,6 +5,8 @@ import { safeAddToQueue, saveActiveShift, loadActiveShift, openSecureDB, updateQ
 import { compressImage } from '../lib/imageCompressor';
 import { getFlag } from '../utils/featureFlags';
 import { selectShiftSummary, SelectorOnlineTransaction } from '../utils/dashboardSelectors';
+import { calculateCartSubtotal, calculateDiscountAndTotal } from '../utils/posCalculations';
+import { buildTransactionHeader, buildTransactionItemRows } from '../utils/transactionPayload';
 
 // Import newly refactored subcomponents
 import ProductCatalog from './pos/ProductCatalog';
@@ -402,29 +404,17 @@ export default function POSTerminalView({
     });
   };
 
-  // Totals calculations
-  const subtotal = useMemo(
-    () => cart.reduce((sum, item) => sum + item.treatment.harga_jual * item.quantity, 0),
-    [cart]
-  );
+  const subtotal = useMemo(() => calculateCartSubtotal(cart), [cart]);
 
   const activeDiscount = useMemo(() => {
     if (!activeCustomer.discount_id) return null;
     return discounts.find(d => d.id === activeCustomer.discount_id) || null;
   }, [activeCustomer, discounts]);
 
-  const discountAmount = useMemo(() => {
-    if (!activeDiscount) return 0;
-    const rawDiscount = activeDiscount.tipe === 'percentage'
-      ? (subtotal * activeDiscount.nilai) / 100
-      : activeDiscount.nilai;
-    return Math.round(rawDiscount);
-  }, [subtotal, activeDiscount]);
-
-  const grandTotal = useMemo(() => {
-    const rawGrandTotal = subtotal - discountAmount;
-    return Math.max(0, Math.round(rawGrandTotal));
-  }, [subtotal, discountAmount]);
+  const { discountAmount, grandTotal } = useMemo(
+    () => calculateDiscountAndTotal(subtotal, activeDiscount),
+    [subtotal, activeDiscount]
+  );
 
   const filteredTreatments = useMemo(
     () =>
@@ -508,35 +498,15 @@ export default function POSTerminalView({
     if (isOnline) {
       try {
         const { supabase } = await import('../lib/supabaseClient');
-        const { error: txErr } = await supabase.from('transactions').insert({
-          id: tx.id,
-          session_id: tx.session_id,
-          customer_id: tx.customer_id,
-          customer_name: tx.customer_name,
-          customer_phone: tx.customer_phone,
-          processed_by: tx.processed_by,
-          appointment_id: tx.appointment_id || null,
-          discount_id: tx.discount_id || null,
-          discount_amount: tx.discount_amount,
-          payment_method: tx.payment_method,
-          offline_sender: tx.offline_sender || null,
-          offline_media: tx.offline_media || null,
-          status: 'Draft',
-          total_amount: tx.total_amount,
-          shift_id: tx.shift_id || null,
-          created_at: tx.created_at
-        });
+        const { error: txErr } = await supabase
+          .from('transactions')
+          .insert(buildTransactionHeader(tx, { status: 'Draft' }));
 
         if (txErr) throw txErr;
 
-        const itemsToInsert = tx.items.map(item => ({
-          transaction_id: tx.id,
-          service_id: item.service_id,
-          price_at_sale: item.price_at_sale,
-          quantity: item.quantity || 1
-        }));
-
-        const { error: itemsErr } = await supabase.from('transaction_items').insert(itemsToInsert);
+        const { error: itemsErr } = await supabase
+          .from('transaction_items')
+          .insert(buildTransactionItemRows(tx.id, tx.items));
         if (itemsErr) throw itemsErr;
 
         const { error: statusErr } = await supabase

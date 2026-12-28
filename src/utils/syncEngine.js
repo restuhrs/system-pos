@@ -7,6 +7,79 @@ import {
 } from './storageEngine';
 import { emitInfo, emitWarn, emitError } from './observability';
 import { failureSimulator } from './replayEngine';
+import {
+  extractTransactionItems,
+  buildTransactionHeader,
+  buildTransactionItemRows
+} from './transactionPayload';
+
+function buildSyncResponse(ok, status, body) {
+  return {
+    ok,
+    status,
+    json: async () => body,
+    text: async () => (typeof body === 'string' ? body : JSON.stringify(body))
+  };
+}
+
+// Sync transaksi idempoten (Draft -> items -> Done) agar trigger DB memvalidasi total
+async function syncTransactionMutation(mut) {
+  const correlationId = mut.correlationId || 'NO_CORRELATION';
+  const cartItems = extractTransactionItems(mut.payload);
+  const isCreateWithItems = mut.type === 'CREATE_TRANSACTION' && cartItems.length > 0;
+  const targetStatus = mut.payload.status || 'Done';
+  const txHeader = buildTransactionHeader(mut.payload, {
+    status: isCreateWithItems ? 'Draft' : targetStatus,
+    synchronizedAt: new Date().toISOString()
+  });
+
+  if (!isCreateWithItems) {
+    const query = supabase.from('transactions').upsert(txHeader).select();
+    query.headers['X-Correlation-Id'] = correlationId;
+    const { data, error, status } = await query;
+    return buildSyncResponse(!error, status, error || data);
+  }
+
+  const headerQuery = supabase
+    .from('transactions')
+    .upsert(txHeader, { onConflict: 'id', ignoreDuplicates: true })
+    .select('id');
+  headerQuery.headers['X-Correlation-Id'] = correlationId;
+  const { data: insertedRows, error: headerErr, status: headerStatus } = await headerQuery;
+  if (headerErr) return buildSyncResponse(false, headerStatus, headerErr);
+
+  // Cek item eksisting hanya saat retry (insert baru langsung lanjut)
+  let shouldInsertItems = Array.isArray(insertedRows) && insertedRows.length > 0;
+  if (!shouldInsertItems) {
+    const { data: existingItems, error: checkErr, status: checkStatus } = await supabase
+      .from('transaction_items')
+      .select('id')
+      .eq('transaction_id', mut.payload.id)
+      .limit(1);
+    if (checkErr) return buildSyncResponse(false, checkStatus, checkErr);
+    shouldInsertItems = !existingItems || existingItems.length === 0;
+  }
+
+  if (shouldInsertItems) {
+    const itemsQuery = supabase
+      .from('transaction_items')
+      .insert(buildTransactionItemRows(mut.payload.id, cartItems));
+    itemsQuery.headers['X-Correlation-Id'] = correlationId;
+    const { error: itemsErr, status: itemsStatus } = await itemsQuery;
+    if (itemsErr) return buildSyncResponse(false, itemsStatus, itemsErr);
+  }
+
+  const finalizeQuery = supabase
+    .from('transactions')
+    .update({ status: targetStatus, synchronized_at: new Date().toISOString() })
+    .eq('id', mut.payload.id)
+    .neq('status', 'Done');
+  finalizeQuery.headers['X-Correlation-Id'] = correlationId;
+  const { error: finalizeErr, status: finalizeStatus } = await finalizeQuery;
+  if (finalizeErr) return buildSyncResponse(false, finalizeStatus, finalizeErr);
+
+  return buildSyncResponse(true, 201, { message: 'OK' });
+}
 
 
 let adaptiveTimeoutId = null;
@@ -624,77 +697,7 @@ async function doFlushMutationQueue() {
           text: async () => JSON.stringify(error || data)
         };
       } else if (mut.type === 'CREATE_TRANSACTION' || mut.type === 'UPDATE_TRANSACTION') {
-        const query = supabase
-          .from('transactions')
-          .upsert({
-            id: mut.payload.id,
-            session_id: mut.payload.session_id || crypto.randomUUID(),
-            customer_id: mut.payload.customer_id || null,
-            customer_name: mut.payload.customer_name || null,
-            customer_phone: mut.payload.customer_phone || null,
-            processed_by: mut.payload.processed_by,
-            appointment_id: mut.payload.appointment_id || null,
-            discount_id: mut.payload.discount_id || null,
-            discount_amount: mut.payload.discount_amount || 0,
-            payment_method: mut.payload.payment_method,
-            offline_sender: mut.payload.offline_sender || null,
-            offline_media: mut.payload.offline_media || null,
-            status: mut.payload.status || 'Done',
-            total_amount: mut.payload.total_amount,
-            shift_id: mut.payload.shift_id || null,
-            created_at: mut.payload.created_at,
-            synchronized_at: new Date().toISOString()
-          })
-          .select();
-        query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
-        const { data, error, status: txStatus } = await query;
-
-        if (error) {
-          response = {
-            ok: false,
-            status: txStatus,
-            json: async () => error,
-            text: async () => JSON.stringify(error)
-          };
-        } else {
-          if (mut.payload.cart && mut.payload.cart.length > 0) {
-            const itemsToInsert = mut.payload.cart.map((item) => ({
-              transaction_id: mut.payload.id,
-              service_id: item.service_id,
-              price_at_sale: item.harga_jual ?? item.price_at_sale,
-              quantity: item.quantity || 1
-            }));
-
-            const itemsQuery = supabase
-              .from('transaction_items')
-              .upsert(itemsToInsert);
-            itemsQuery.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
-            const { error: itemsErr, status: itemsStatus } = await itemsQuery;
-
-            if (itemsErr) {
-              response = {
-                ok: false,
-                status: itemsStatus,
-                json: async () => itemsErr,
-                text: async () => JSON.stringify(itemsErr)
-              };
-            } else {
-              response = {
-                ok: true,
-                status: 201,
-                json: async () => ({ message: 'OK' }),
-                text: async () => 'OK'
-              };
-            }
-          } else {
-            response = {
-              ok: true,
-              status: txStatus,
-              json: async () => data,
-              text: async () => JSON.stringify(data)
-            };
-          }
-        }
+        response = await syncTransactionMutation(mut);
       } else if (mut.type === 'CREATE_CASH_SHIFT') {
         const query = supabase
           .from('cash_shifts')
