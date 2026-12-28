@@ -21,6 +21,7 @@ import {
   Armchair,
   Receipt,
   Menu,
+  PanelLeft,
   LayoutDashboard,
   Bookmark,
   LogOut,
@@ -31,7 +32,7 @@ import {
   Moon
 } from 'lucide-react';
 
-import Sidebar from './components/Sidebar';
+import Sidebar, { SidebarDisplayMode } from './components/Sidebar';
 import goatLogo from './assets/goat-logo.jpeg';
 import POSTerminalView from './components/POSTerminalView';
 import LoginView from './components/LoginView';
@@ -140,16 +141,65 @@ export default function App() {
   const queryClient = useQueryClient();
   const [currentTab, setCurrentTab] = useState('pos');
   const [discounts, setDiscounts] = useState<Discount[]>([]);
-  const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 1024 : false);
+  const [viewport, setViewport] = useState(() => ({
+    width: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    height: typeof window !== 'undefined' ? window.innerHeight : 800,
+  }));
+  const [sidebarExpandOverride, setSidebarExpandOverride] = useState<boolean | null>(null);
+  const [isSidebarDrawerOpen, setIsSidebarDrawerOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     const handleResize = () => {
-      setIsMobile(window.innerWidth < 1024);
+      setViewport({ width: window.innerWidth, height: window.innerHeight });
     };
     window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('orientationchange', handleResize);
+    };
   }, []);
+
+  // Klasifikasi layar:
+  // - desktop: >= 1280px (default penuh, toggle geser konten ke ikon tipis)
+  // - tablet-landscape: 768..1279px & mendatar (default ikon tipis, toggle geser konten ke penuh)
+  // - tablet-portrait / mobile: menu samping disembunyikan (toggle buka drawer overlay)
+  const isDesktop = viewport.width >= 1280;
+  const isTabletLandscape =
+    !isDesktop && viewport.width >= 768 && viewport.width >= viewport.height;
+  const layoutBand = isDesktop ? 'desktop' : isTabletLandscape ? 'tablet-landscape' : 'compact';
+
+  useEffect(() => {
+    setSidebarExpandOverride(null);
+    if (layoutBand !== 'compact') {
+      setIsSidebarDrawerOpen(false);
+    }
+  }, [layoutBand]);
+
+  const isInlineSidebarExpanded = sidebarExpandOverride ?? isDesktop;
+  const sidebarMode: SidebarDisplayMode =
+    layoutBand === 'compact'
+      ? 'hidden'
+      : isInlineSidebarExpanded
+        ? 'expanded'
+        : 'rail';
+  const showBottomNav = sidebarMode === 'hidden';
+
+  const handleToggleSidebar = () => {
+    if (layoutBand !== 'compact') {
+      setSidebarExpandOverride(!isInlineSidebarExpanded);
+    } else {
+      setIsSidebarDrawerOpen((prev) => !prev);
+    }
+  };
+
+  const mainMarginClass =
+    sidebarMode === 'expanded'
+      ? 'ml-[252px]'
+      : sidebarMode === 'rail'
+        ? 'ml-[76px]'
+        : 'ml-0 pb-[calc(68px+env(safe-area-inset-bottom))]';
   // Derived quarantinedCount from useDashboardData hook
 
   // =========================================================================
@@ -1658,10 +1708,13 @@ export default function App() {
         onLogout={handleLogout} 
         userRole={userRole}
         currentUser={currentUser}
+        mode={sidebarMode}
+        isDrawerOpen={isSidebarDrawerOpen}
+        onCloseDrawer={() => setIsSidebarDrawerOpen(false)}
       />
 
       {/* Main Content Workspace viewport */}
-      <main className={`${isMobile ? 'ml-0 pb-20' : 'lg:ml-[228px] xl:ml-[260px]'} flex-1 flex flex-col h-dvh bg-background relative z-0 overflow-hidden`}>
+      <main className={`${mainMarginClass} flex-1 flex flex-col h-dvh bg-background relative overflow-hidden transition-[margin] duration-200`}>
         
         {hardFailure && (
           <div className="bg-rose-700 text-white font-semibold text-xs px-4 lg:px-10 py-3 flex flex-wrap items-center justify-between gap-2 shadow-md select-none z-20">
@@ -1742,8 +1795,17 @@ export default function App() {
         )}
 
         {/* Unified Elegant TopNavBar Header */}
-        <header className="bg-surface border-b border-border flex justify-between items-center px-4 lg:px-8 h-16 w-full flex-shrink-0 z-10 transition-all shadow-sm gap-2">
+        <header className="bg-surface border-b border-border flex justify-between items-center px-3 sm:px-4 lg:px-6 h-16 w-full flex-shrink-0 z-10 transition-all shadow-sm gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={handleToggleSidebar}
+              aria-label="Toggle menu samping"
+              title="Buka / Tutup Menu Samping"
+              className="min-w-[48px] min-h-[48px] rounded-xl flex items-center justify-center text-ink-body hover:text-brand-text hover:bg-surface-dim transition-colors cursor-pointer shrink-0"
+            >
+              <PanelLeft className="w-5 h-5" />
+            </button>
             <span className="text-xs font-bold uppercase tracking-widest text-brand-text select-none font-mono truncate">Goat Barber</span>
             <div className="hidden sm:block h-4 w-[1px] bg-border" />
             <span className="hidden sm:inline text-xs font-semibold text-outline uppercase tracking-wider font-mono">Console View</span>
@@ -2235,7 +2297,7 @@ export default function App() {
           </div>
         </div>
       )}
-      {isMobile && (
+      {showBottomNav && (
         <div className="fixed bottom-0 left-0 right-0 min-h-[68px] pb-[env(safe-area-inset-bottom)] bg-surface border-t border-border flex justify-around items-center z-40 shadow-lg px-2">
           <button 
             onClick={() => { setCurrentTab('pos'); setIsMobileMenuOpen(false); }}
@@ -2269,7 +2331,7 @@ export default function App() {
       )}
 
       {/* Drawer Menu Lainnya */}
-      {isMobile && isMobileMenuOpen && (
+      {showBottomNav && isMobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 backdrop-blur-xs">
           <div className="absolute inset-0" onClick={() => setIsMobileMenuOpen(false)} />
           <div className="relative bg-surface rounded-t-3xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl max-h-[80dvh] max-w-2xl mx-auto w-full overflow-y-auto space-y-5">

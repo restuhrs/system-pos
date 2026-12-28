@@ -72,7 +72,7 @@ export default function ProductCatalog({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 pt-2">
+          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3 pt-2">
             {filteredTreatments.map((treatment) => {
               const inCart = cart.find((item) => item.treatment.id === treatment.id);
               const monogram = treatment.nama_layanan

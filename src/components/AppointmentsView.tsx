@@ -495,19 +495,36 @@ export default function AppointmentsView({
   return (
     <div className="space-y-6 font-sans" id="appointments-view">
       {/* Controls Bar & Header */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 bg-surface rounded-2xl p-5 shadow-premium-sm border border-border">
-        <div>
-          <h2 className="text-lg font-bold text-ink tracking-tight">Jadwal Kapster</h2>
-          <p className="text-[11px] text-ink-muted font-medium mt-0.5">Atur jadwal layanan pelanggan per kapster dan cegah bentrok waktu.</p>
+      <div className="bg-surface rounded-2xl p-5 shadow-premium-sm border border-border space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold text-ink tracking-tight">Jadwal Kapster</h2>
+            <p className="text-[11px] text-ink-muted font-medium mt-0.5">Atur jadwal layanan pelanggan per kapster dan cegah bentrok waktu.</p>
+          </div>
+
+          <button 
+            type="button"
+            disabled={isNewBookingDisabled}
+            title={isNewBookingDisabled ? 'Tidak dapat membuat jadwal pada tanggal yang sudah lewat' : 'Buat jadwal booking baru'}
+            onClick={() => openBookingDrawer()}
+            className={`w-full sm:w-auto justify-center whitespace-nowrap shrink-0 transition-all font-bold px-4 min-h-[48px] rounded-xl flex items-center gap-1.5 text-xs ${
+              isNewBookingDisabled
+                ? 'bg-surface-hover text-ink-muted border border-border cursor-not-allowed opacity-60'
+                : 'bg-[#0089CB] text-white hover:bg-[#0C3B54] hover:shadow-premium-md shadow-premium-sm cursor-pointer'
+            }`}
+          >
+            <Plus className="w-4 h-4 shrink-0" />
+            New Booking
+          </button>
         </div>
 
-        <div className="flex flex-wrap gap-2.5 items-center justify-between lg:justify-end">
-          <div className="flex items-center gap-1 bg-surface-dim px-1.5 py-1 rounded-xl border border-border">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-3 border-t border-border/60">
+          <div className="flex items-center justify-between gap-1 bg-surface-dim px-1.5 py-1 rounded-xl border border-border w-full sm:w-auto shrink-0">
             <button
               type="button"
               onClick={() => handleShiftDate(-1)}
               aria-label="Tanggal sebelumnya"
-              className="min-w-[48px] min-h-[48px] flex items-center justify-center hover:bg-surface rounded-lg transition-colors cursor-pointer text-brand-text"
+              className="min-w-[48px] min-h-[48px] flex items-center justify-center hover:bg-surface rounded-lg transition-colors cursor-pointer text-brand-text shrink-0"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -515,7 +532,7 @@ export default function AppointmentsView({
               type="button"
               onClick={() => setSelectedDateKey(todayDateKey)}
               title="Kembali ke hari ini"
-              className="font-bold text-xs text-ink px-2 font-mono min-h-[48px] hover:text-brand-text transition-colors cursor-pointer whitespace-nowrap"
+              className="font-bold text-xs text-ink px-2 font-mono min-h-[48px] hover:text-brand-text transition-colors cursor-pointer whitespace-nowrap flex-1 text-center"
             >
               {selectedDateLabel}
             </button>
@@ -523,16 +540,16 @@ export default function AppointmentsView({
               type="button"
               onClick={() => handleShiftDate(1)}
               aria-label="Tanggal berikutnya"
-              className="min-w-[48px] min-h-[48px] flex items-center justify-center hover:bg-surface rounded-lg transition-colors cursor-pointer text-brand-text"
+              className="min-w-[48px] min-h-[48px] flex items-center justify-center hover:bg-surface rounded-lg transition-colors cursor-pointer text-brand-text shrink-0"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="flex gap-1 bg-surface-dim p-1 rounded-xl border border-border">
+          <div className="flex gap-1 bg-surface-dim p-1 rounded-xl border border-border w-full sm:w-auto shrink-0">
             <button 
               onClick={() => setViewMode('Hari')}
-              className={`px-3.5 min-h-[48px] text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+              className={`flex-1 sm:flex-none px-3.5 min-h-[48px] text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
                 viewMode === 'Hari' 
                   ? 'bg-surface shadow-premium-sm text-brand-text border border-border/50 font-bold' 
                   : 'text-ink-body hover:text-brand-text'
@@ -542,7 +559,7 @@ export default function AppointmentsView({
             </button>
             <button 
               onClick={() => setViewMode('Minggu')}
-              className={`px-3.5 min-h-[48px] text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+              className={`flex-1 sm:flex-none px-3.5 min-h-[48px] text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
                 viewMode === 'Minggu' 
                   ? 'bg-surface shadow-premium-sm text-brand-text border border-border/50 font-bold' 
                   : 'text-ink-body hover:text-brand-text'
@@ -551,21 +568,6 @@ export default function AppointmentsView({
               Agenda Minggu
             </button>
           </div>
-
-          <button 
-            type="button"
-            disabled={isNewBookingDisabled}
-            title={isNewBookingDisabled ? 'Tidak dapat membuat jadwal pada tanggal yang sudah lewat' : 'Buat jadwal booking baru'}
-            onClick={() => openBookingDrawer()}
-            className={`transition-all font-bold px-4 min-h-[48px] rounded-xl flex items-center gap-1.5 text-xs ml-auto lg:ml-0 ${
-              isNewBookingDisabled
-                ? 'bg-surface-hover text-ink-muted border border-border cursor-not-allowed opacity-60'
-                : 'bg-[#0089CB] text-white hover:bg-[#0C3B54] hover:shadow-premium-md shadow-premium-sm cursor-pointer'
-            }`}
-          >
-            <Plus className="w-4 h-4" />
-            New Booking
-          </button>
         </div>
       </div>
 

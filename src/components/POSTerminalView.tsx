@@ -1244,7 +1244,7 @@ export default function POSTerminalView({
         return (
           <>
             {/* RIGHT COLUMN: Cart Panel */}
-            <div className="hidden min-[600px]:flex min-[600px]:flex-col w-[280px] md:w-[320px] lg:w-[340px] xl:w-[400px] flex-shrink-0 h-full min-h-0">
+            <div className="hidden min-[600px]:flex min-[600px]:flex-col w-[276px] md:w-[316px] lg:w-[336px] xl:w-[380px] flex-shrink-0 h-full min-h-0">
               <CartPanel {...sharedCartPanelProps} handleCheckout={handleCheckout} />
             </div>
 
@@ -1252,7 +1252,7 @@ export default function POSTerminalView({
             {isMobileCartOpen && (
               <div className="min-[600px]:hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/40 backdrop-blur-xs animate-fade-in">
                 <div className="absolute inset-0" onClick={() => setIsMobileCartOpen(false)} />
-                <div className="relative bg-surface rounded-t-3xl shadow-2xl flex flex-col h-[85dvh] z-50 w-full">
+                <div className="relative bg-surface rounded-t-3xl shadow-2xl flex flex-col h-[88dvh] pb-[env(safe-area-inset-bottom)] z-50 w-full">
                   <div className="px-6 py-4 border-b border-border flex justify-between items-center flex-shrink-0 bg-surface-dim rounded-t-3xl">
                     <div>
                       <h3 className="text-sm font-bold text-ink uppercase tracking-wider">Keranjang Belanja</h3>
@@ -1285,7 +1285,7 @@ export default function POSTerminalView({
       {cart.length > 0 && !isMobileCartOpen && (
         <button 
           onClick={() => setIsMobileCartOpen(true)}
-          className="min-[600px]:hidden fixed bottom-20 right-4 z-40 min-h-[48px] bg-gradient-to-r from-[#0089CB] to-[#006396] text-white font-extrabold py-3.5 px-6 rounded-full flex items-center gap-2 shadow-2xl hover:scale-105 active:scale-95 transition-all text-xs uppercase tracking-wider cursor-pointer"
+          className="min-[600px]:hidden fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-4 z-40 min-h-[48px] bg-gradient-to-r from-[#0089CB] to-[#006396] text-white font-extrabold py-3.5 px-6 rounded-full flex items-center gap-2 shadow-2xl hover:scale-105 active:scale-95 transition-all text-xs uppercase tracking-wider cursor-pointer"
         >
           <span className="relative flex h-2 w-2">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-surface opacity-75"></span>
