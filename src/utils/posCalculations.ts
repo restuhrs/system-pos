@@ -1,11 +1,94 @@
 import { CartItem, Discount } from '../types';
 
+export type ReceiptPaymentMethod = 'Cash' | 'QRIS' | 'Bank Transfer';
+
 export interface CashVarianceEvaluation {
   isValid: boolean;
   isNegative: boolean;
   actualCash: number;
   variance: number;
   label: string;
+}
+
+export interface ReceiptPaymentEvaluation {
+  cashPaid: number;
+  changeAmount: number;
+  shortfall: number;
+  isInsufficient: boolean;
+  isInvalidInput: boolean;
+}
+
+export function formatReceiptNumber(
+  transactionId?: string | null,
+  fallbackShiftId?: string | null
+): string {
+  const source = (transactionId || fallbackShiftId || '').replace(/[^a-zA-Z0-9]/g, '');
+  if (!source) return '#NOTA-001';
+  return `#${source.slice(0, 8).toUpperCase()}`;
+}
+
+export function getPaymentMethodLabel(paymentMethod: ReceiptPaymentMethod): string {
+  switch (paymentMethod) {
+    case 'QRIS':
+      return 'QRIS';
+    case 'Bank Transfer':
+      return 'Transfer Bank';
+    case 'Cash':
+    default:
+      return 'Tunai (Cash)';
+  }
+}
+
+export function calculateReceiptPayment(
+  grandTotal: number,
+  paymentMethod: ReceiptPaymentMethod,
+  customCashInput: string
+): ReceiptPaymentEvaluation {
+  const safeTotal = Math.max(0, Math.round(Number(grandTotal) || 0));
+
+  if (paymentMethod !== 'Cash') {
+    return {
+      cashPaid: safeTotal,
+      changeAmount: 0,
+      shortfall: 0,
+      isInsufficient: false,
+      isInvalidInput: false,
+    };
+  }
+
+  const trimmed = (customCashInput || '').trim();
+  if (trimmed === '') {
+    return {
+      cashPaid: safeTotal,
+      changeAmount: 0,
+      shortfall: 0,
+      isInsufficient: false,
+      isInvalidInput: false,
+    };
+  }
+
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return {
+      cashPaid: 0,
+      changeAmount: 0,
+      shortfall: safeTotal,
+      isInsufficient: safeTotal > 0,
+      isInvalidInput: true,
+    };
+  }
+
+  const cashPaid = Math.round(parsed);
+  const changeAmount = Math.max(0, cashPaid - safeTotal);
+  const shortfall = Math.max(0, safeTotal - cashPaid);
+
+  return {
+    cashPaid,
+    changeAmount,
+    shortfall,
+    isInsufficient: shortfall > 0,
+    isInvalidInput: false,
+  };
 }
 
 export function calculateCartSubtotal(cart: CartItem[]): number {

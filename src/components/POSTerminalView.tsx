@@ -1003,6 +1003,7 @@ export default function POSTerminalView({
       <ReceiptModal
         isOpen={isCheckoutSuccessOpen}
         onClose={handleCloseReceipt}
+        transactionId={lastTransactionId}
         activeShift={activeShift}
         capturedCustomerName={capturedCustomerName}
         activeCustomer={activeCustomer}

@@ -1,11 +1,17 @@
-import React from 'react';
-import { CheckCircle, FileText, Phone, Instagram, MapPin, Sparkle, Heart, Wallet, RotateCcw } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertCircle, CheckCircle, FileText, Phone, Instagram, MapPin, Sparkle, Heart, Wallet, RotateCcw } from 'lucide-react';
 import { CartItem, Customer, Discount, CashShift } from '../../types';
+import {
+  calculateReceiptPayment,
+  formatReceiptNumber,
+  getPaymentMethodLabel,
+} from '../../utils/posCalculations';
 import goatLogo from '../../assets/goat-logo.jpeg';
 
 interface ReceiptModalProps {
   isOpen: boolean;
   onClose: () => void;
+  transactionId?: string | null;
   activeShift: CashShift | null;
   capturedCustomerName: string;
   activeCustomer: Customer;
@@ -30,6 +36,7 @@ interface ReceiptModalProps {
 export default function ReceiptModal({
   isOpen,
   onClose,
+  transactionId,
   activeShift,
   capturedCustomerName,
   activeCustomer,
@@ -50,20 +57,31 @@ export default function ReceiptModal({
   handleVoidTransaction,
   isVoiding,
 }: ReceiptModalProps) {
+  const [customCashPaid, setCustomCashPaid] = useState<string>('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setCustomCashPaid('');
+    }
+  }, [isOpen, transactionId]);
+
+  const receiptTimestamp = useMemo(() => new Date(), [isOpen, transactionId]);
+
+  const paymentEval = useMemo(
+    () => calculateReceiptPayment(grandTotal, paymentMethod, customCashPaid),
+    [grandTotal, paymentMethod, customCashPaid]
+  );
+
   if (!isOpen) return null;
 
-  // State to capture actual cash received from customer
-  const [customCashPaid, setCustomCashPaid] = React.useState<string>('');
-
+  const receiptNumber = formatReceiptNumber(transactionId, activeShift?.id);
+  const paymentLabel = getPaymentMethodLabel(paymentMethod);
   const currentCustomerName = CHECKOUT_V2_ENABLED ? capturedCustomerName : activeCustomer.name;
   const kasirName = (activeShift?.operator_name || 'Front Desk').toUpperCase();
-  const formattedDate = new Date().toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  const formattedTime = new Date().toLocaleString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
-  
-  // Calculate cash & change dynamically based on input, default to grandTotal if empty or non-cash
-  const cashPaidVal = customCashPaid ? parseFloat(customCashPaid) : grandTotal;
-  const cashPaid = paymentMethod === 'Cash' ? (isNaN(cashPaidVal) ? grandTotal : cashPaidVal) : grandTotal;
-  const changeAmount = Math.max(0, cashPaid - grandTotal);
+  const formattedDate = receiptTimestamp.toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const formattedTime = receiptTimestamp.toLocaleString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
+  const { cashPaid, changeAmount, shortfall, isInsufficient, isInvalidInput } = paymentEval;
+  const isPrintBlocked = paymentMethod === 'Cash' && (isInsufficient || isInvalidInput);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 font-sans">
@@ -137,7 +155,7 @@ export default function ReceiptModal({
               <div className="flex w-full">
                 <span className="inline-block" style={{ width: '72px', flexShrink: 0 }}>No. Nota</span>
                 <span className="inline-block text-center" style={{ width: '10px', flexShrink: 0 }}>:</span>
-                <span className="font-bold">10{activeShift?.id || 245}</span>
+                <span className="font-bold">{receiptNumber}</span>
               </div>
               <div className="flex w-full">
                 <span className="inline-block" style={{ width: '72px', flexShrink: 0 }}>Tanggal</span>
@@ -206,13 +224,11 @@ export default function ReceiptModal({
                     <td className="border-l border-zinc-300 border-dotted text-center align-middle font-bold" style={{ width: '25px' }}>
                       {item.quantity}
                     </td>
-                    {/* Harga */}
-                    <td className="border-l border-zinc-300 border-dotted text-center align-middle text-zinc-700" style={{ width: '40px' }}>
-                      {(item.treatment.harga_jual / 1000).toFixed(0)}.000
+                    <td className="border-l border-zinc-300 border-dotted text-center align-middle text-zinc-700 whitespace-nowrap" style={{ width: '40px' }}>
+                      {Math.round(item.treatment.harga_jual).toLocaleString('id-ID')}
                     </td>
-                    {/* Subtotal */}
-                    <td className="border-l border-zinc-300 border-dotted text-right pr-1 align-middle font-bold" style={{ width: '50px' }}>
-                      {((item.treatment.harga_jual * item.quantity) / 1000).toFixed(0)}.000
+                    <td className="border-l border-zinc-300 border-dotted text-right pr-1 align-middle font-bold whitespace-nowrap" style={{ width: '50px' }}>
+                      {Math.round(item.treatment.harga_jual * item.quantity).toLocaleString('id-ID')}
                     </td>
                   </tr>
                 ))}
@@ -238,22 +254,25 @@ export default function ReceiptModal({
               </div>
             </div>
 
-            {/* Payment Info details (strict alignment & spacing) */}
             <div className="border-t border-zinc-900 border-dotted mt-2 pt-1.5 space-y-1 text-[8.5px] font-mono text-zinc-700">
               <div className="flex justify-between items-center">
                 <div className="flex items-center gap-1">
                   <Wallet className="w-2.5 h-2.5 text-zinc-800" />
-                  <span>Tunai (Cash)</span>
+                  <span>{paymentLabel}</span>
                 </div>
                 <span className="font-medium text-zinc-900">Rp {cashPaid.toLocaleString('id-ID')}</span>
               </div>
-              <div className="flex justify-between items-center">
-                <div className="flex items-center gap-1">
-                  <RotateCcw className="w-2.5 h-2.5 text-zinc-800" />
-                  <span>Kembalian (Change)</span>
+              {paymentMethod === 'Cash' && (
+                <div className="flex justify-between items-center">
+                  <div className="flex items-center gap-1">
+                    <RotateCcw className="w-2.5 h-2.5 text-zinc-800" />
+                    <span>{isInsufficient ? 'Kurang Bayar' : 'Kembalian (Change)'}</span>
+                  </div>
+                  <span className="font-bold text-zinc-950">
+                    Rp {(isInsufficient ? shortfall : changeAmount).toLocaleString('id-ID')}
+                  </span>
                 </div>
-                <span className="font-bold text-zinc-950">Rp {changeAmount.toLocaleString('id-ID')}</span>
-              </div>
+              )}
             </div>
 
             {/* Footer Branding & Greetings */}
@@ -287,12 +306,28 @@ export default function ReceiptModal({
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-ink-muted">Rp</span>
                 <input
                   type="number"
+                  min={0}
                   value={customCashPaid}
                   onChange={(e) => setCustomCashPaid(e.target.value)}
                   placeholder={grandTotal.toString()}
-                  className="w-full min-h-[48px] text-xs py-2.5 pl-8 pr-3 rounded-xl border border-border bg-surface focus:outline-none focus:border-[#0089CB] text-ink font-bold shadow-[0_2px_6px_rgba(0,0,0,0.02)]"
+                  className={`w-full min-h-[48px] text-xs py-2.5 pl-8 pr-3 rounded-xl border bg-surface focus:outline-none text-ink font-bold shadow-[0_2px_6px_rgba(0,0,0,0.02)] ${
+                    isPrintBlocked
+                      ? 'border-[#C85C5C] focus:border-[#C85C5C]'
+                      : 'border-border focus:border-[#0089CB]'
+                  }`}
                 />
               </div>
+              {isInvalidInput ? (
+                <p className="text-[10px] font-semibold text-[#C85C5C] flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  Nominal uang diterima tidak valid.
+                </p>
+              ) : isInsufficient ? (
+                <p className="text-[10px] font-semibold text-[#C85C5C] flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  Uang diterima kurang Rp {shortfall.toLocaleString('id-ID')} dari total belanja.
+                </p>
+              ) : null}
               <div className="flex flex-wrap gap-2 pt-0.5">
                 {[grandTotal, Math.ceil(grandTotal / 50000) * 50000, Math.ceil(grandTotal / 100000) * 100000].filter((val, i, self) => self.indexOf(val) === i).map((suggestedVal) => (
                   <button
@@ -309,7 +344,8 @@ export default function ReceiptModal({
 
           <button
             onClick={() => window.print()}
-            className="w-full min-h-[48px] bg-[#0089CB] text-white font-bold uppercase tracking-wider text-xs py-3 rounded-xl hover:bg-[#006396] shadow-premium-sm cursor-pointer flex justify-center items-center gap-2 transition-all duration-150"
+            disabled={isPrintBlocked}
+            className="w-full min-h-[48px] bg-[#0089CB] text-white font-bold uppercase tracking-wider text-xs py-3 rounded-xl hover:bg-[#006396] shadow-premium-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2 transition-all duration-150"
           >
             <FileText className="w-4 h-4" />
             Cetak Struk Thermal
