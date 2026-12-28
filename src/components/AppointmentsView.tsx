@@ -7,7 +7,6 @@ import {
   AlertTriangle, 
   Users, 
   Plus,
-  Info,
   X,
   Sparkles,
   CheckCircle,
@@ -83,6 +82,90 @@ const getPastelColor = (category: string) => {
   }
 };
 
+const SLOT_HEIGHT_PX = 96;
+
+function getJakartaDateKey(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(date);
+}
+
+function shiftDateKey(dateKey: string, deltaDays: number): string {
+  const base = new Date(`${dateKey}T12:00:00+07:00`);
+  base.setDate(base.getDate() + deltaDays);
+  return getJakartaDateKey(base);
+}
+
+function getMondayDateKey(dateKey: string): string {
+  const base = new Date(`${dateKey}T12:00:00+07:00`);
+  const day = base.getDay();
+  const offsetToMonday = (day + 6) % 7;
+  return shiftDateKey(dateKey, -offsetToMonday);
+}
+
+function formatDynamicDateLabel(dateKey: string, todayKey: string): string {
+  const dateObj = new Date(`${dateKey}T12:00:00+07:00`);
+  const formatted = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  }).format(dateObj);
+
+  if (dateKey === todayKey) return `Hari ini, ${formatted}`;
+  if (dateKey === shiftDateKey(todayKey, -1)) return `Kemarin, ${formatted}`;
+  if (dateKey === shiftDateKey(todayKey, 1)) return `Besok, ${formatted}`;
+
+  const weekday = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    weekday: 'short'
+  }).format(dateObj);
+  return `${weekday}, ${formatted}`;
+}
+
+function formatWeekRangeLabel(startKey: string, endKey: string): string {
+  const startDate = new Date(`${startKey}T12:00:00+07:00`);
+  const endDate = new Date(`${endKey}T12:00:00+07:00`);
+  const sameYear = startKey.slice(0, 4) === endKey.slice(0, 4);
+  const startStr = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: 'numeric',
+    month: 'short',
+    ...(sameYear ? {} : { year: 'numeric' })
+  }).format(startDate);
+  const endStr = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  }).format(endDate);
+  return `${startStr} – ${endStr}`;
+}
+
+function formatShortDayHeader(dateKey: string): { weekday: string; dayMonth: string } {
+  const d = new Date(`${dateKey}T12:00:00+07:00`);
+  return {
+    weekday: new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long' }).format(d),
+    dayMonth: new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short' }).format(d)
+  };
+}
+
+function getAppointmentStatusBadge(status: string): { label: string; badgeClass: string; isCancelled: boolean } | null {
+  if (status === 'Done') {
+    return { label: 'Selesai', badgeClass: 'bg-success-soft text-success-ink border-success-border', isCancelled: false };
+  }
+  if (status === 'In Progress') {
+    return { label: 'Di POS', badgeClass: 'bg-warning-soft text-warning-ink border-warning-border', isCancelled: false };
+  }
+  if (status === 'Cancelled') {
+    return { label: 'Batal', badgeClass: 'bg-danger-soft text-danger-ink border-danger-border', isCancelled: true };
+  }
+  return null;
+}
+
 export default function AppointmentsView({ 
   appointments, 
   onAddAppointment, 
@@ -93,11 +176,35 @@ export default function AppointmentsView({
   therapistList,
   userRole
 }: AppointmentsViewProps) {
-  const [selectedDate, setSelectedDate] = useState('Hari ini, 24 Okt 2023');
+  const todayDateKey = getJakartaDateKey();
+  const [selectedDateKey, setSelectedDateKey] = useState<string>(() => getJakartaDateKey());
   const [viewMode, setViewMode] = useState<'Hari' | 'Minggu'>('Hari');
-  const [activeTooltip, setActiveTooltip] = useState<string | null>('siti-conflict'); 
+  const [activeTooltip, setActiveTooltip] = useState<string | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [selectedAppIdForAction, setSelectedAppIdForAction] = useState<string | null>(null);
+
+  const weekStartKey = useMemo(() => getMondayDateKey(selectedDateKey), [selectedDateKey]);
+  const weekDateKeys = useMemo(
+    () => Array.from({ length: 7 }, (_, i) => shiftDateKey(weekStartKey, i)),
+    [weekStartKey]
+  );
+  const weekEndKey = weekDateKeys[6];
+
+  const isSelectedDayPast = selectedDateKey < todayDateKey;
+  const isNewBookingDisabled = viewMode === 'Hari' ? isSelectedDayPast : weekEndKey < todayDateKey;
+
+  const selectedDateLabel = useMemo(
+    () =>
+      viewMode === 'Minggu'
+        ? formatWeekRangeLabel(weekStartKey, weekEndKey)
+        : formatDynamicDateLabel(selectedDateKey, todayDateKey),
+    [viewMode, weekStartKey, weekEndKey, selectedDateKey, todayDateKey]
+  );
+
+  const handleShiftDate = (direction: -1 | 1) => {
+    const step = viewMode === 'Minggu' ? 7 : 1;
+    setSelectedDateKey((prev) => shiftDateKey(prev, direction * step));
+  };
 
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 1024 : false);
   const [selectedTherapistId, setSelectedTherapistId] = useState<string>('ALL');
@@ -114,16 +221,32 @@ export default function AppointmentsView({
     return list.filter(t => t.is_active);
   }, [therapistList]);
 
-  // Form Booking States
   const [formData, setFormData] = useState({
     customerId: '',
     customerName: '',
     therapistId: '',
     therapistName: '',
+    dateKey: todayDateKey,
     timeSlot: '11:00',
     treatmentId: '',
     notes: ''
   });
+
+  const openBookingDrawer = (opts?: { dateKey?: string; timeSlot?: string; therapistId?: string }) => {
+    const targetDate = opts?.dateKey ?? (selectedDateKey >= todayDateKey ? selectedDateKey : todayDateKey);
+    if (targetDate < todayDateKey) return;
+    const chosenTherapist = opts?.therapistId
+      ? activeTherapists.find((t) => t.id === opts.therapistId)
+      : undefined;
+    setFormData((prev) => ({
+      ...prev,
+      dateKey: targetDate,
+      timeSlot: opts?.timeSlot ?? prev.timeSlot,
+      therapistId: chosenTherapist ? chosenTherapist.id : (opts?.therapistId ?? prev.therapistId),
+      therapistName: chosenTherapist ? chosenTherapist.nama : prev.therapistName
+    }));
+    setIsDrawerOpen(true);
+  };
 
   // Clean treatments without mock fallbacks
   const activeTreatments = useMemo(() => {
@@ -137,15 +260,14 @@ export default function AppointmentsView({
     '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'
   ];
 
-  // Map app-wide state to local list
-  const dynamicAppointments = useMemo(() => {
-    // Map additional custom ones dynamically
-    const customList = appointments.map((app, index) => {
-      // Calculate top of cell based on hours
+  const allNormalizedAppointments = useMemo(() => {
+    return appointments.map((app, index) => {
+      const dateKey = app.appointment_ts
+        ? getJakartaDateKey(new Date(app.appointment_ts))
+        : todayDateKey;
       const hourIndex = hours.indexOf(app.startTime);
-      const calculatedTop = hourIndex !== -1 ? (hourIndex * 80) + 40 : 400 + (index * 60);
+      const calculatedTop = hourIndex !== -1 ? hourIndex * SLOT_HEIGHT_PX + 6 : index * 88 + 6;
       
-      // Calculate duration in minutes if possible
       let durationInMins = 60;
       if (app.startTime && app.endTime) {
         const [sh, sm] = app.startTime.split(':').map(Number);
@@ -154,39 +276,48 @@ export default function AppointmentsView({
         if (durationInMins <= 0) durationInMins = 60;
       }
 
-      // Find treatment category
       const treatment = treatments.find(t => t.id === app.service_id);
       const category = treatment?.kategori || '';
+      const proportionalHeight = Math.round((durationInMins / 60) * SLOT_HEIGHT_PX) - 12;
 
       return {
         id: app.id || `custom-${index}`,
+        dateKey,
         customerName: app.patientName,
-        therapistId: app.therapist_id,          // FK → therapists.id
-        therapistName: app.therapistName,        // from therapists.nama
+        therapistId: app.therapist_id,
+        therapistName: app.therapistName,
         treatmentName: app.label,
         timeSlot: app.startTime,
+        status: app.status || 'Scheduled',
         duration: durationInMins,
         top: calculatedTop,
-        height: 64,
+        height: Math.max(82, proportionalHeight),
         isConflict: app.isConflict || false,
         isDashed: app.dashed || false,
-        category: category
+        category
       };
     });
+  }, [appointments, treatments, todayDateKey]);
 
-    return customList;
-  }, [appointments, treatments]);
+  const dynamicAppointments = useMemo(() => {
+    if (viewMode === 'Minggu') {
+      return allNormalizedAppointments
+        .filter((app) => app.dateKey >= weekStartKey && app.dateKey <= weekEndKey)
+        .sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.timeSlot.localeCompare(b.timeSlot));
+    }
+    return allNormalizedAppointments.filter((app) => app.dateKey === selectedDateKey);
+  }, [allNormalizedAppointments, viewMode, weekStartKey, weekEndKey, selectedDateKey]);
 
-  // Real-time conflict engine
+  const isBookingDatePast = !formData.dateKey || formData.dateKey < todayDateKey;
+
   const conflictDetection = useMemo(() => {
     const selectedSlot = formData.timeSlot;
     const selectedTherapist = formData.therapistId;
 
-    if (!selectedSlot || !selectedTherapist) {
+    if (!selectedSlot || !selectedTherapist || !formData.dateKey) {
       return { isConflict: false, reason: '' };
     }
 
-    // Convert time to numeric minutes for comparison
     const timeToMins = (t: string) => {
       const [h, m] = t.split(':').map(Number);
       return h * 60 + m;
@@ -197,31 +328,31 @@ export default function AppointmentsView({
     const duration = selectedTreatment?.duration || 60;
     const targetEnd = targetStart + duration;
 
-    // Check collisions — compare therapist_id (UUID or seeded string)
-    for (const app of dynamicAppointments) {
-      if (app.therapistId === selectedTherapist) {
+    // Bandingkan hanya dengan jadwal pada tanggal & kapster yang sama (abaikan Cancelled)
+    for (const app of allNormalizedAppointments) {
+      if (app.status === 'Cancelled') continue;
+      if (app.dateKey === formData.dateKey && app.therapistId === selectedTherapist) {
         const appStart = timeToMins(app.timeSlot);
         const appEnd = appStart + app.duration;
 
-        // check standard range overlap: targetStart < appEnd && targetEnd > appStart
         if (targetStart < appEnd && targetEnd > appStart) {
           const tName = activeTherapists.find(t => t.id === selectedTherapist)?.nama ?? selectedTherapist;
           return { 
             isConflict: true, 
-            reason: `Terapis ${tName} sudah memiliki agenda "${app.treatmentName}" untuk ${app.customerName} pada jam ${app.timeSlot} (${app.duration} menit).` 
+            reason: `Kapster ${tName} sudah memiliki agenda "${app.treatmentName}" untuk ${app.customerName} pada jam ${app.timeSlot} (${app.duration} menit).` 
           };
         }
       }
     }
 
     return { isConflict: false, reason: '' };
-  }, [formData, dynamicAppointments, activeTherapists]);
+  }, [formData, allNormalizedAppointments, activeTherapists, activeTreatments]);
 
   const handleBookingSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isBookingDatePast || conflictDetection.isConflict) return;
     if (!formData.customerName && !formData.customerId) return;
 
-    // Find actual client name
     let clientName = formData.customerName;
     if (formData.customerId) {
       const found = customers.find(c => c.id === formData.customerId);
@@ -251,7 +382,8 @@ export default function AppointmentsView({
       endTime: endStr,
       label: treatmentName,
       status: 'Scheduled',
-      notes: formData.notes
+      notes: formData.notes,
+      appointment_ts: `${formData.dateKey}T${formData.timeSlot}:00+07:00`
     };
 
     if (onAddAppointment) {
@@ -259,13 +391,13 @@ export default function AppointmentsView({
     }
 
     setIsDrawerOpen(false);
-    // Reset — restore default therapist from active list
     const defaultTherapist = activeTherapists[1] ?? activeTherapists[0];
     setFormData({
       customerId: '',
       customerName: '',
       therapistId: defaultTherapist?.id ?? '',
       therapistName: defaultTherapist?.nama ?? '',
+      dateKey: selectedDateKey >= todayDateKey ? selectedDateKey : todayDateKey,
       timeSlot: '13:00',
       treatmentId: '',
       notes: ''
@@ -277,17 +409,34 @@ export default function AppointmentsView({
       {/* Controls Bar & Header */}
       <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 bg-surface rounded-2xl p-5 shadow-premium-sm border border-border">
         <div>
-          <h2 className="text-lg font-bold text-ink tracking-tight">Therapist Scheduling Matrix</h2>
-          <p className="text-[11px] text-ink-muted font-medium mt-0.5">Coordinate client treatments, manage work schedules and mitigate conflict overlaps.</p>
+          <h2 className="text-lg font-bold text-ink tracking-tight">Jadwal Kapster</h2>
+          <p className="text-[11px] text-ink-muted font-medium mt-0.5">Atur jadwal layanan pelanggan per kapster dan cegah bentrok waktu.</p>
         </div>
 
         <div className="flex flex-wrap gap-2.5 items-center justify-between lg:justify-end">
           <div className="flex items-center gap-1 bg-surface-dim px-1.5 py-1 rounded-xl border border-border">
-            <button className="min-w-[48px] min-h-[48px] flex items-center justify-center hover:bg-surface rounded-lg transition-colors cursor-pointer text-brand-text">
+            <button
+              type="button"
+              onClick={() => handleShiftDate(-1)}
+              aria-label="Tanggal sebelumnya"
+              className="min-w-[48px] min-h-[48px] flex items-center justify-center hover:bg-surface rounded-lg transition-colors cursor-pointer text-brand-text"
+            >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="font-bold text-xs text-ink px-2 font-mono">{selectedDate}</span>
-            <button className="min-w-[48px] min-h-[48px] flex items-center justify-center hover:bg-surface rounded-lg transition-colors cursor-pointer text-brand-text">
+            <button
+              type="button"
+              onClick={() => setSelectedDateKey(todayDateKey)}
+              title="Kembali ke hari ini"
+              className="font-bold text-xs text-ink px-2 font-mono min-h-[48px] hover:text-brand-text transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {selectedDateLabel}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleShiftDate(1)}
+              aria-label="Tanggal berikutnya"
+              className="min-w-[48px] min-h-[48px] flex items-center justify-center hover:bg-surface rounded-lg transition-colors cursor-pointer text-brand-text"
+            >
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
@@ -316,8 +465,15 @@ export default function AppointmentsView({
           </div>
 
           <button 
-            onClick={() => setIsDrawerOpen(true)}
-            className="bg-[#0089CB] text-white hover:bg-[#0C3B54] hover:shadow-premium-md transition-all font-bold px-4 min-h-[48px] rounded-xl flex items-center gap-1.5 text-xs shadow-premium-sm cursor-pointer ml-auto lg:ml-0"
+            type="button"
+            disabled={isNewBookingDisabled}
+            title={isNewBookingDisabled ? 'Tidak dapat membuat jadwal pada tanggal yang sudah lewat' : 'Buat jadwal booking baru'}
+            onClick={() => openBookingDrawer()}
+            className={`transition-all font-bold px-4 min-h-[48px] rounded-xl flex items-center gap-1.5 text-xs ml-auto lg:ml-0 ${
+              isNewBookingDisabled
+                ? 'bg-surface-hover text-ink-muted border border-border cursor-not-allowed opacity-60'
+                : 'bg-[#0089CB] text-white hover:bg-[#0C3B54] hover:shadow-premium-md shadow-premium-sm cursor-pointer'
+            }`}
           >
             <Plus className="w-4 h-4" />
             New Booking
@@ -325,17 +481,152 @@ export default function AppointmentsView({
         </div>
       </div>
 
-      {/* Bento Matrix Calendar Scheduling Card */}
       {activeTherapists.length === 0 ? (
         <div className="flex flex-col items-center justify-center p-12 bg-surface border border-border rounded-2xl shadow-premium-sm space-y-4 min-h-[450px]">
           <div className="w-16 h-16 rounded-full bg-surface-dim border border-border flex items-center justify-center animate-pulse">
             <Users className="w-6 h-6 text-brand-text" />
           </div>
           <div className="text-center max-w-sm space-y-1.5">
-            <h3 className="text-sm font-bold text-ink">Terapis Tidak Ditemukan</h3>
+            <h3 className="text-sm font-bold text-ink">Kapster Tidak Ditemukan</h3>
             <p className="text-xs text-ink-muted leading-relaxed font-medium">
-              Tidak ada terapis aktif yang terdaftar di database. Pastikan perangkat Anda terhubung ke internet untuk sinkronisasi pertama kali.
+              Tidak ada kapster aktif yang terdaftar di database. Tambahkan kapster terlebih dahulu di menu Manajemen Staf.
             </p>
+          </div>
+        </div>
+      ) : viewMode === 'Minggu' ? (
+        <div className="space-y-4">
+          <div className="flex overflow-x-auto gap-2 p-3 bg-surface border border-border rounded-2xl shadow-sm no-scrollbar scroll-smooth">
+            <button 
+              type="button"
+              onClick={() => setSelectedTherapistId('ALL')}
+              className={`px-4 min-h-[48px] text-xs font-bold rounded-xl transition-all flex-shrink-0 cursor-pointer ${
+                selectedTherapistId === 'ALL' 
+                  ? 'bg-[#0089CB] text-white shadow-sm' 
+                  : 'bg-surface-dim text-ink border border-border/50'
+              }`}
+            >
+              Semua Kapster
+            </button>
+            {activeTherapists.map(t => (
+              <button 
+                type="button"
+                key={t.id}
+                onClick={() => setSelectedTherapistId(t.id)}
+                className={`px-4 min-h-[48px] text-xs font-bold rounded-xl transition-all flex-shrink-0 cursor-pointer ${
+                  selectedTherapistId === t.id 
+                    ? 'bg-[#0089CB] text-white shadow-sm' 
+                    : 'bg-surface-dim text-ink border border-border/50'
+                }`}
+              >
+                {t.nama}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-7 gap-3">
+            {weekDateKeys.map((dayKey) => {
+              const { weekday, dayMonth } = formatShortDayHeader(dayKey);
+              const isToday = dayKey === todayDateKey;
+              const isPast = dayKey < todayDateKey;
+              const dayApps = dynamicAppointments.filter(
+                (app) =>
+                  app.dateKey === dayKey &&
+                  (selectedTherapistId === 'ALL' || app.therapistId === selectedTherapistId)
+              );
+
+              return (
+                <div
+                  key={dayKey}
+                  className={`bg-surface border rounded-2xl p-3.5 flex flex-col gap-3 min-h-[240px] ${
+                    isToday ? 'border-[#0089CB] ring-1 ring-[#0089CB]/30' : 'border-border'
+                  } ${isPast ? 'opacity-80' : ''}`}
+                >
+                  <div className="flex items-start justify-between gap-2 border-b border-border pb-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedDateKey(dayKey);
+                        setViewMode('Hari');
+                      }}
+                      className="text-left cursor-pointer group"
+                      title="Buka tampilan harian tanggal ini"
+                    >
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block group-hover:text-brand-text">
+                        {weekday}
+                      </span>
+                      <span className="text-xs font-extrabold text-ink font-mono block mt-0.5 group-hover:text-brand-text">
+                        {dayMonth}
+                      </span>
+                    </button>
+                    {isToday ? (
+                      <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-md bg-brand-soft text-ink-accent border border-border-brand-soft">
+                        Hari Ini
+                      </span>
+                    ) : isPast ? (
+                      <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-md bg-surface-dim text-ink-muted border border-border">
+                        Lewat
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-bold font-mono text-ink-muted">
+                        {dayApps.length}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex-1 space-y-2">
+                    {dayApps.length > 0 ? (
+                      dayApps.map((app) => {
+                        const catStyle = getPastelColor(app.category);
+                        const statusBadge = getAppointmentStatusBadge(app.status);
+                        return (
+                          <div
+                            key={app.id}
+                            onClick={() => setSelectedAppIdForAction(app.id)}
+                            className={`p-2.5 rounded-xl border border-l-[3px] ${catStyle.border} ${catStyle.borderLeft} ${catStyle.bg} cursor-pointer hover:shadow-sm transition-all space-y-1 ${statusBadge?.isCancelled ? 'opacity-60' : ''}`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className={`text-[10px] font-bold font-mono ${catStyle.text}`}>{app.timeSlot}</span>
+                              {statusBadge ? (
+                                <span className={`text-[8px] font-bold uppercase px-1.5 py-0.5 rounded border ${statusBadge.badgeClass}`}>
+                                  {statusBadge.label}
+                                </span>
+                              ) : (
+                                <span className="text-[9px] font-bold text-ink-muted truncate">{app.therapistName}</span>
+                              )}
+                            </div>
+                            <p className={`text-xs font-bold text-ink leading-snug line-clamp-2 ${statusBadge?.isCancelled ? 'line-through' : ''}`}>{app.treatmentName}</p>
+                            <p className="text-[10px] font-semibold text-ink-body truncate flex items-center gap-1">
+                              <Users className="w-3 h-3 shrink-0 text-brand-text" />
+                              <span className="truncate">{app.customerName}</span>
+                            </p>
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="h-full min-h-[80px] flex items-center justify-center text-[10px] text-ink-muted font-medium text-center px-2">
+                        Belum ada jadwal
+                      </div>
+                    )}
+                  </div>
+
+                  {!isPast && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openBookingDrawer({
+                          dateKey: dayKey,
+                          therapistId: selectedTherapistId !== 'ALL' ? selectedTherapistId : (activeTherapists[0]?.id || '')
+                        })
+                      }
+                      className="w-full min-h-[48px] border border-dashed border-border hover:border-[#0089CB] rounded-xl flex items-center justify-center gap-1 text-[11px] font-bold text-ink-muted hover:text-brand-text transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Booking
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       ) : isMobile ? (
@@ -351,7 +642,7 @@ export default function AppointmentsView({
                   : 'bg-surface-dim text-ink border border-border/50'
               }`}
             >
-              Semua Terapis
+              Semua Kapster
             </button>
             {activeTherapists.map(t => (
               <button 
@@ -385,15 +676,23 @@ export default function AppointmentsView({
                     {matchedApps.length > 0 ? (
                       matchedApps.map(app => {
                         const catStyle = getPastelColor(app.category);
+                        const statusBadge = getAppointmentStatusBadge(app.status);
                         return (
                           <div 
                             key={app.id}
                             onClick={() => setSelectedAppIdForAction(app.id)}
-                            className={`p-3.5 rounded-xl border-l-[3px] border ${catStyle.border} ${catStyle.borderLeft} ${catStyle.bg} cursor-pointer hover:shadow-sm`}
+                            className={`p-3.5 rounded-xl border-l-[3px] border ${catStyle.border} ${catStyle.borderLeft} ${catStyle.bg} cursor-pointer hover:shadow-sm ${statusBadge?.isCancelled ? 'opacity-60' : ''}`}
                           >
-                            <div className="flex justify-between items-center">
-                              <span className="text-xs font-bold text-ink">{app.treatmentName}</span>
-                              <span className="text-[9px] font-bold text-ink-muted font-mono uppercase">{app.therapistName}</span>
+                            <div className="flex justify-between items-center gap-2">
+                              <span className={`text-xs font-bold text-ink ${statusBadge?.isCancelled ? 'line-through' : ''}`}>{app.treatmentName}</span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {statusBadge && (
+                                  <span className={`text-[8px] font-bold uppercase px-1.5 py-0.5 rounded border ${statusBadge.badgeClass}`}>
+                                    {statusBadge.label}
+                                  </span>
+                                )}
+                                <span className="text-[9px] font-bold text-ink-muted font-mono uppercase">{app.therapistName}</span>
+                              </div>
                             </div>
                             <p className="text-[11px] font-bold text-ink-muted mt-1 flex items-center gap-1">
                               <span className="w-1.5 h-1.5 rounded-full bg-[#0089CB]"></span>
@@ -402,17 +701,20 @@ export default function AppointmentsView({
                           </div>
                         );
                       })
+                    ) : isSelectedDayPast ? (
+                      <div className="w-full min-h-[48px] py-2.5 border border-dashed border-border/60 rounded-xl flex items-center justify-center text-xs font-medium text-ink-muted opacity-60">
+                        Tanggal sudah lewat
+                      </div>
                     ) : (
                       <button 
                         type="button"
-                        onClick={() => {
-                          setFormData(prev => ({
-                            ...prev,
+                        onClick={() =>
+                          openBookingDrawer({
+                            dateKey: selectedDateKey,
                             timeSlot: hour,
                             therapistId: selectedTherapistId !== 'ALL' ? selectedTherapistId : (activeTherapists[0]?.id || '')
-                          }));
-                          setIsDrawerOpen(true);
-                        }}
+                          })
+                        }
                         className="w-full min-h-[48px] py-2.5 border border-dashed border-border hover:border-[#0089CB] rounded-xl flex items-center justify-center text-xs font-semibold text-ink-muted hover:text-brand-text transition-all cursor-pointer"
                       >
                         + Tambah Slot {hour}
@@ -437,32 +739,37 @@ export default function AppointmentsView({
                 <div key={therapist.id} className="p-4 text-center border-r border-border/40 last:border-r-0">
                   <span className="text-xs font-bold text-ink block leading-tight">{getTherapistDisplayName(therapist)}</span>
                   <span className="inline-block text-[9px] font-bold text-brand-text mt-1.5 uppercase tracking-wider bg-surface-dim px-2 py-0.5 rounded-md border border-border/40">
-                    Terapis Aktif
+                    Kapster Aktif
                   </span>
                 </div>
               ))}
             </div>
 
-            {/* Matrix Body (Y-Axis Time & Resource Lanes) */}
-            <div className="grid relative bg-surface min-h-[760px]"
-              style={{ gridTemplateColumns: `80px repeat(${activeTherapists.length}, minmax(150px, 1fr))` }}>
-            {/* Horizontal Grid lines helper */}
+            <div
+              className="grid relative bg-surface"
+              style={{
+                gridTemplateColumns: `80px repeat(${activeTherapists.length}, minmax(150px, 1fr))`,
+                minHeight: `${hours.length * SLOT_HEIGHT_PX}px`
+              }}
+            >
             <div className="absolute inset-0 pointer-events-none flex flex-col z-0">
               {hours.map((_, i) => (
-                <div key={i} className="h-[80px] border-b border-border/20 w-full last:border-b-0" />
+                <div key={i} className="border-b border-border/20 w-full last:border-b-0" style={{ height: `${SLOT_HEIGHT_PX}px` }} />
               ))}
             </div>
 
-            {/* Time Labels Column (Y-Axis) */}
-            <div className="relative z-10 border-r border-border/50 bg-surface-dim/5 pt-[40px]">
-              <div className="flex flex-col space-y-[62px] text-right pr-3 text-ink/75 font-bold text-xs font-mono">
-                {hours.map((hour, i) => (
-                  <span key={i} className="block -translate-y-1/2">{hour}</span>
-                ))}
-              </div>
+            <div className="relative z-10 border-r border-border/50 bg-surface-dim/5">
+              {hours.map((hour) => (
+                <div
+                  key={hour}
+                  className="pr-3 pt-2 text-right text-ink/75 font-bold text-xs font-mono"
+                  style={{ height: `${SLOT_HEIGHT_PX}px` }}
+                >
+                  {hour}
+                </div>
+              ))}
             </div>
 
-            {/* Dynamic Lanes — one per active therapist */}
             {activeTherapists.map((therapist, laneIndex) => {
               const isLastLane = laneIndex === activeTherapists.length - 1;
 
@@ -472,6 +779,7 @@ export default function AppointmentsView({
                     .filter(app => app.therapistId === therapist.id)
                     .map(app => {
                       const catStyle = getPastelColor(app.category);
+                      const statusBadge = getAppointmentStatusBadge(app.status);
                       return (
                         <div 
                           key={app.id}
@@ -482,33 +790,40 @@ export default function AppointmentsView({
                               setSelectedAppIdForAction(app.id);
                             }
                           }}
-                          style={{ top: `${app.top}px`, height: `${app.height}px` }}
-                          className={`absolute left-[8px] right-[8px] p-3 rounded-xl shadow-premium-sm overflow-visible flex flex-col justify-between cursor-pointer transition-all hover:shadow-premium-md hover:scale-[1.01] ${
+                          style={{ top: `${app.top}px`, minHeight: `${app.height}px` }}
+                          className={`absolute left-[8px] right-[8px] px-3 py-2 rounded-xl shadow-premium-sm flex flex-col justify-between gap-1 cursor-pointer transition-all hover:shadow-premium-md hover:scale-[1.01] ${
                             app.isConflict 
                               ? 'bg-danger-soft border-2 border-rose-500 z-30 ring-4 ring-rose-500/20' 
                               : app.isDashed
                               ? 'bg-background/80 border border-dashed border-[#0089CB] opacity-75'
                               : `${catStyle.bg} border ${catStyle.border} border-l-[3px] ${catStyle.borderLeft}`
-                          }`}
+                          } ${statusBadge?.isCancelled ? 'opacity-60' : ''}`}
                         >
-                          {/* Conflict Tooltip */}
                           {app.isConflict && activeTooltip === app.id && (
                             <div className="absolute -top-[64px] left-1/2 -translate-x-1/2 w-[250px] bg-rose-600 text-white rounded-xl shadow-premium-lg p-3 flex items-start gap-2 z-50 animate-pulse pointer-events-none text-left">
                               <AlertTriangle className="w-4 h-4 text-white flex-shrink-0 mt-0.5" />
-                              <span className="text-[10px] font-bold leading-snug">Overlap terdeteksi: Terapis {therapist.nama} sudah memiliki jadwal pada jam ini!</span>
+                              <span className="text-[10px] font-bold leading-snug">Overlap terdeteksi: Kapster {therapist.nama} sudah memiliki jadwal pada jam ini!</span>
                               <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-rose-600 rotate-45"></div>
                             </div>
                           )}
-                          <div>
-                            <span className={`text-[9px] font-bold block mb-0.5 uppercase tracking-wider ${
-                              app.isConflict ? 'text-danger-ink font-bold' : catStyle.text
-                            }`}>
-                              {app.timeSlot} {app.isConflict && '[BENTROK]'}
-                            </span>
-                            <span className="text-xs font-bold text-ink truncate block">{app.treatmentName}</span>
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex items-center justify-between gap-1">
+                              <span className={`text-[10px] font-bold block leading-tight uppercase tracking-wider font-mono ${
+                                app.isConflict ? 'text-danger-ink' : catStyle.text
+                              }`}>
+                                {app.timeSlot} {app.isConflict && '[BENTROK]'}
+                              </span>
+                              {statusBadge && (
+                                <span className={`text-[8px] font-bold uppercase px-1.5 py-0.5 rounded border shrink-0 ${statusBadge.badgeClass}`}>
+                                  {statusBadge.label}
+                                </span>
+                              )}
+                            </div>
+                            <span className={`text-xs font-bold text-ink truncate block leading-snug ${statusBadge?.isCancelled ? 'line-through' : ''}`}>{app.treatmentName}</span>
                           </div>
-                          <span className="text-[11px] font-bold text-ink truncate block flex items-center gap-1">
-                            <Users className={`w-3.5 h-3.5 ${app.isConflict ? 'text-danger-ink' : 'text-brand-text'}`} /> {app.customerName}
+                          <span className="text-[11px] font-semibold text-ink-body flex items-center gap-1.5 leading-snug min-w-0">
+                            <Users className={`w-3.5 h-3.5 shrink-0 ${app.isConflict ? 'text-danger-ink' : 'text-brand-text'}`} />
+                            <span className="truncate">{app.customerName}</span>
                           </span>
                         </div>
                       );
@@ -520,14 +835,6 @@ export default function AppointmentsView({
           </div>
         </div>
       )}
-
-      {/* Synchronize Diagnostics Banner */}
-      <div className="bg-surface-dim/40 p-4 rounded-2xl border border-border flex items-center gap-3 text-xs text-ink-body font-semibold">
-        <Info className="w-4.5 h-4.5 text-brand-text flex-shrink-0" />
-        <span className="leading-relaxed">
-          <strong>Agenda Sinkronisasi Supabase</strong>: Semua jadwal yang diluncurkan otomatis divalidasi bentrok tabrakan di memori. Klik pada blok jadwal berwarna merah (BENTROK) untuk mensimulasikan kegagalan validasi trigger Cloud RLS.
-        </span>
-      </div>
 
       {/* Side Drawer Booking Registration */}
       {isDrawerOpen && (
@@ -542,7 +849,7 @@ export default function AppointmentsView({
             <div className="px-8 py-6 border-b border-border flex justify-between items-center bg-surface-dim/20">
               <h3 className="text-base font-bold text-ink flex items-center gap-2">
                 <Calendar className="w-5 h-5 text-brand-text" />
-                Reservasi Booking Terapis
+                Reservasi Booking Kapster
               </h3>
               <button 
                 onClick={() => setIsDrawerOpen(false)}
@@ -562,7 +869,13 @@ export default function AppointmentsView({
                   </div>
                 )}
 
-                {/* Conflict banner warning */}
+                {isBookingDatePast && (
+                  <div className="bg-danger-soft border border-danger-border p-3.5 rounded-xl text-danger-ink font-bold flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>Tidak dapat membuat jadwal pada tanggal yang sudah lewat.</span>
+                  </div>
+                )}
+
                 {conflictDetection.isConflict && (
                   <div className="bg-danger-soft border border-danger-border p-4 rounded-xl text-danger-ink font-bold flex flex-col gap-1.5">
                     <span className="flex items-center gap-1.5 text-danger-ink text-[10px] uppercase tracking-widest font-bold">
@@ -572,6 +885,18 @@ export default function AppointmentsView({
                     <p className="text-xs font-semibold leading-relaxed">{conflictDetection.reason}</p>
                   </div>
                 )}
+
+                <div className="space-y-1.5">
+                  <label className="block text-[10px] font-bold uppercase text-ink tracking-wider">Tanggal Booking *</label>
+                  <input
+                    type="date"
+                    required
+                    min={todayDateKey}
+                    value={formData.dateKey}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, dateKey: e.target.value }))}
+                    className="w-full min-h-[48px] px-4 py-3 bg-surface-dim border border-border rounded-xl text-xs font-mono font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
+                  />
+                </div>
 
                 {/* Customer Picker */}
                 <div className="space-y-1.5">
@@ -611,21 +936,21 @@ export default function AppointmentsView({
 
                 {/* Therapist Picker */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-ink tracking-wider">Pilih Terapis Melayani *</label>
+                  <label className="block text-[10px] font-bold uppercase text-ink tracking-wider">Pilih Kapster *</label>
                   <div className="grid grid-cols-3 gap-2">
                     {activeTherapists.map(t => (
                       <button
                         type="button"
                         key={t.id}
                         onClick={() => setFormData(p => ({ ...p, therapistId: t.id, therapistName: t.nama }))}
-                        className={`p-3.5 border rounded-xl text-center cursor-pointer transition-all flex flex-col items-center justify-center ${
+                        className={`p-3.5 min-h-[48px] border rounded-xl text-center cursor-pointer transition-all flex flex-col items-center justify-center ${
                           formData.therapistId === t.id 
                             ? 'border-[#0089CB] bg-brand-soft text-ink-accent font-bold ring-1 ring-[#0089CB]/40 shadow-premium-sm' 
                             : 'border-border text-ink hover:bg-surface-dim/20 font-semibold'
                         }`}
                       >
                         <span className="block text-xs leading-none">{t.nama}</span>
-                        <span className="text-[9px] opacity-75 font-semibold leading-none block mt-1">Terapis</span>
+                        <span className="text-[9px] opacity-75 font-semibold leading-none block mt-1">Kapster</span>
                       </button>
                     ))}
                   </div>
@@ -693,9 +1018,9 @@ export default function AppointmentsView({
                 </button>
                 <button 
                   type="submit"
-                  disabled={conflictDetection.isConflict || (!formData.customerName && !formData.customerId) || !formData.treatmentId || !formData.therapistId}
+                  disabled={isBookingDatePast || conflictDetection.isConflict || (!formData.customerName && !formData.customerId) || !formData.treatmentId || !formData.therapistId}
                   className={`px-5 min-h-[48px] rounded-xl font-bold uppercase tracking-wider text-xs text-white transition-all cursor-pointer ${
-                    conflictDetection.isConflict || (!formData.customerName && !formData.customerId) || !formData.treatmentId || !formData.therapistId
+                    isBookingDatePast || conflictDetection.isConflict || (!formData.customerName && !formData.customerId) || !formData.treatmentId || !formData.therapistId
                       ? 'bg-surface-hover text-ink-muted border border-border cursor-not-allowed opacity-60 shadow-none' 
                       : 'bg-[#0089CB] hover:bg-[#0C3B54] shadow-premium-sm hover:shadow-premium-md'
                   }`}
@@ -708,9 +1033,8 @@ export default function AppointmentsView({
         </div>
       )}
 
-      {/* Detail Action Modal for Appointments */}
       {selectedAppIdForAction && (() => {
-        const app = dynamicAppointments.find(a => a.id === selectedAppIdForAction);
+        const app = allNormalizedAppointments.find(a => a.id === selectedAppIdForAction);
         const rawApp = appointments.find(a => a.id === selectedAppIdForAction);
         if (!app) return null;
 
@@ -747,7 +1071,7 @@ export default function AppointmentsView({
                   <span className="font-bold text-ink text-xs">{app.treatmentName}</span>
                 </div>
                 <div className="flex justify-between items-center border-b border-border/50 pb-2.5">
-                  <span className="font-bold text-ink-muted text-[9px] uppercase tracking-wider">Terapis Melayani</span>
+                  <span className="font-bold text-ink-muted text-[9px] uppercase tracking-wider">Kapster Melayani</span>
                   <span className="font-bold text-ink text-xs">{app.therapistName}</span>
                 </div>
                 <div className="flex justify-between items-center border-b border-border/50 pb-2.5">

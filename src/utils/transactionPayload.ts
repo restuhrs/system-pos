@@ -1,8 +1,13 @@
+import { sanitizeCommissionRate } from './posCalculations';
+
 export interface RawTransactionItem {
   service_id: string;
   harga_jual?: number;
   price_at_sale?: number;
   quantity?: number;
+  therapist_id?: string | null;
+  commission_rate?: number;
+  commission_amount?: number;
 }
 
 export interface RawTransactionPayload {
@@ -73,7 +78,38 @@ export function buildTransactionItemRows(
   return items.map((item) => ({
     transaction_id: transactionId,
     service_id: item.service_id,
+    therapist_id: item.therapist_id || null,
     price_at_sale: item.harga_jual ?? item.price_at_sale ?? 0,
     quantity: Math.max(1, Math.floor(Number(item.quantity) || 1)),
+    commission_rate: sanitizeCommissionRate(item.commission_rate),
+    commission_amount: Math.max(0, Math.round(Number(item.commission_amount) || 0)),
   }));
+}
+
+export interface RawTherapistPayload {
+  id: string;
+  nama?: string;
+  is_active?: boolean;
+  commission_rate?: number;
+  created_at?: string;
+}
+
+export function buildTherapistPayload(payload: RawTherapistPayload) {
+  return {
+    id: payload.id,
+    nama: payload.nama || '',
+    is_active: Boolean(payload.is_active ?? true),
+    commission_rate: sanitizeCommissionRate(payload.commission_rate),
+    created_at: payload.created_at || new Date().toISOString(),
+  };
+}
+
+export function buildTherapistUpdatePayload(updates: Partial<RawTherapistPayload>) {
+  const result: Record<string, unknown> = {};
+  if (updates.nama !== undefined) result.nama = updates.nama;
+  if (updates.is_active !== undefined) result.is_active = Boolean(updates.is_active);
+  if (updates.commission_rate !== undefined) {
+    result.commission_rate = sanitizeCommissionRate(updates.commission_rate);
+  }
+  return result;
 }

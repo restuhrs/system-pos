@@ -217,7 +217,14 @@ export default function ReceiptModal({
                     <td className="py-1 text-left align-top" style={{ width: '105px', paddingLeft: '1px' }}>
                       <div className="flex items-start gap-1 pr-0.5">
                         <Sparkle className="w-2 h-2 text-zinc-700 shrink-0 mt-0.5" />
-                        <span className="leading-tight break-words font-medium">{item.treatment.nama_layanan}</span>
+                        <div className="min-w-0">
+                          <span className="leading-tight break-words font-medium block">{item.treatment.nama_layanan}</span>
+                          {item.therapist_name && (
+                            <span className="text-[7px] text-zinc-600 leading-tight block">
+                              Kapster: {item.therapist_name}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </td>
                     {/* Qty */}

@@ -1,11 +1,13 @@
 import React from 'react';
-import { Trash2, FileText, AlertCircle, CloudOff, Camera, CheckCircle, Info, ShoppingBag } from 'lucide-react';
-import { CartItem, Customer, Discount } from '../../types';
+import { Trash2, FileText, AlertCircle, CloudOff, Camera, CheckCircle, Info, ShoppingBag, Scissors } from 'lucide-react';
+import { CartItem, Customer, Discount, Therapist } from '../../types';
 import PaymentSelector from './PaymentSelector';
 
 interface CartPanelProps {
   cart: CartItem[];
   removeFromCart: (treatmentId: string) => void;
+  barbers?: Therapist[];
+  onSelectBarber?: (treatmentId: string, therapistId: string) => void;
   subtotal: number;
   discountAmount: number;
   activeDiscount: Discount | null;
@@ -34,6 +36,8 @@ interface CartPanelProps {
 export default function CartPanel({
   cart,
   removeFromCart,
+  barbers = [],
+  onSelectBarber,
   subtotal,
   discountAmount,
   activeDiscount,
@@ -113,25 +117,48 @@ export default function CartPanel({
         <div className="flex-1 min-h-[110px] p-4 sm:p-5 flex flex-col gap-3 sm:gap-4">
         {cart.length > 0 ? (
           cart.map((item) => (
-            <div key={item.treatment.id} className="flex justify-between items-start border-b border-border/70 pb-3">
-              <div className="flex-1 min-w-0 pr-2">
-                <h4 className="text-xs font-bold text-ink truncate leading-normal">{item.treatment.nama_layanan}</h4>
-                <p className="text-[10px] text-ink-muted mt-1 font-semibold">
-                  {item.quantity} x Rp {item.treatment.harga_jual.toLocaleString('id-ID')}
-                </p>
+            <div key={item.treatment.id} className="border-b border-border/70 pb-3 space-y-2">
+              <div className="flex justify-between items-start">
+                <div className="flex-1 min-w-0 pr-2">
+                  <h4 className="text-xs font-bold text-ink truncate leading-normal">{item.treatment.nama_layanan}</h4>
+                  <p className="text-[10px] text-ink-muted mt-1 font-semibold">
+                    {item.quantity} x Rp {item.treatment.harga_jual.toLocaleString('id-ID')}
+                  </p>
+                </div>
+                <div className="text-right flex flex-col items-end flex-shrink-0 ml-2">
+                  <span className="text-xs font-bold text-ink-accent font-mono whitespace-nowrap">
+                    Rp {(item.treatment.harga_jual * item.quantity).toLocaleString('id-ID')}
+                  </span>
+                  <button
+                    onClick={() => removeFromCart(item.treatment.id)}
+                    className="min-w-[48px] min-h-[48px] flex items-center justify-center text-danger-ink mt-1 opacity-80 hover:opacity-100 transition-opacity hover:bg-danger-soft rounded-xl cursor-pointer"
+                    aria-label="Hapus item"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
-              <div className="text-right flex flex-col items-end flex-shrink-0 ml-2">
-                <span className="text-xs font-bold text-ink-accent font-mono whitespace-nowrap">
-                  Rp {(item.treatment.harga_jual * item.quantity).toLocaleString('id-ID')}
-                </span>
-                <button
-                  onClick={() => removeFromCart(item.treatment.id)}
-                  className="min-w-[48px] min-h-[48px] flex items-center justify-center text-danger-ink mt-1 opacity-80 hover:opacity-100 transition-opacity hover:bg-danger-soft rounded-xl cursor-pointer"
-                  aria-label="Hapus item"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
+
+              {onSelectBarber && barbers.length > 0 && (
+                <div className="relative">
+                  <Scissors className="w-3.5 h-3.5 text-brand-text absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <select
+                    aria-label={`Pilih kapster untuk ${item.treatment.nama_layanan}`}
+                    value={item.therapist_id || ''}
+                    onChange={(e) => onSelectBarber(item.treatment.id, e.target.value)}
+                    className={`w-full min-h-[48px] pl-8 pr-3 py-2 rounded-xl text-xs font-semibold bg-surface-dim text-ink focus:outline-none focus:border-[#0089CB] cursor-pointer border transition-colors ${
+                      item.therapist_id ? 'border-border-brand-soft' : 'border-amber-400/60'
+                    }`}
+                  >
+                    <option value="">— Pilih Kapster (Opsional) —</option>
+                    {barbers.map((barber) => (
+                      <option key={barber.id} value={barber.id}>
+                        {barber.nama}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
           ))
         ) : (

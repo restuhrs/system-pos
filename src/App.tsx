@@ -69,6 +69,7 @@ import {
 } from './utils/dashboardSelectors';
 
 import { Treatment, Customer, Appointment, Discount, SystemUser, Therapist } from './types';
+import { buildTherapistPayload, buildTherapistUpdatePayload } from './utils/transactionPayload';
 import { getQueueCount, safeAddToQueue, getOfflineSalesAggregate, bootstrapPublicCredentials, openSecureDB } from './utils/storageEngine';
 import { runCustomerIdRecovery, hasInvalidCustomerIds } from './utils/recoveryMigration';
 import { runIntegrityCheck } from './utils/integrityChecker';
@@ -214,6 +215,7 @@ export default function App() {
     customerId: string;
     treatmentId: string;
     appointmentId: string;
+    therapistId?: string;
   } | null>(null);
 
   // Decoupled states using IndexedDB caches
@@ -384,16 +386,23 @@ export default function App() {
         if (data) {
           const mappedApps: Appointment[] = data.map((a: any) => {
             const startTs = new Date(a.appointment_ts);
-            // Format start and end times in WIB (HH:MM)
-            const startTime = startTs.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace(/\./g, ':');
+            const startTime = startTs.toLocaleTimeString('id-ID', {
+              timeZone: 'Asia/Jakarta',
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: false
+            }).replace(/\./g, ':');
             
-            // Safely retrieve the service object (could be an array or object, or undefined)
             const serviceData = Array.isArray(a.services) ? a.services[0] : a.services;
             const duration = serviceData?.duration_minutes || 60;
             const endTs = new Date(startTs.getTime() + duration * 60 * 1000);
-            const endTime = endTs.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace(/\./g, ':');
+            const endTime = endTs.toLocaleTimeString('id-ID', {
+              timeZone: 'Asia/Jakarta',
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: false
+            }).replace(/\./g, ':');
 
-            // Safely retrieve therapist and customer objects
             const therapistData = Array.isArray(a.therapists) ? a.therapists[0] : a.therapists;
             const customerData = Array.isArray(a.customers) ? a.customers[0] : a.customers;
 
@@ -407,7 +416,8 @@ export default function App() {
               startTime,
               endTime,
               label: serviceData?.nama_layanan || 'Layanan Barber',
-              status: a.status || 'Scheduled'
+              status: a.status || 'Scheduled',
+              appointment_ts: a.appointment_ts
             };
           });
 
@@ -447,19 +457,34 @@ export default function App() {
         const { data, error } = await supabase
           .from('therapists')
           .select('*')
-          .eq('is_active', true);
+          .order('created_at', { ascending: true });
         if (error) throw error;
         if (data) {
-          // Save to IndexedDB
+          // Pertahankan kapster lokal yang masih antre sinkronisasi agar tidak hilang saat refresh
+          const [existingLocal, queuedMutations] = await Promise.all([
+            db.getAll('LOCAL_THERAPIST_CACHE').catch(() => [] as Therapist[]),
+            db.getAll('OFFLINE_MUTATION_QUEUE').catch(() => [] as any[])
+          ]);
+          const pendingIds = new Set(
+            queuedMutations
+              .filter((m: any) => m.type === 'CREATE_THERAPIST')
+              .map((m: any) => m.id)
+          );
+          const remoteIds = new Set(data.map((t: any) => t.id));
+          const pendingLocalOnly = existingLocal.filter(
+            (t: Therapist) => !remoteIds.has(t.id) && pendingIds.has(t.id)
+          );
+          const merged = [...data, ...pendingLocalOnly];
+
           const tx = db.transaction('LOCAL_THERAPIST_CACHE', 'readwrite');
           const store = tx.objectStore('LOCAL_THERAPIST_CACHE');
           await store.clear();
-          for (const t of data) {
+          for (const t of merged) {
             await store.put(t);
           }
           await tx.done;
 
-          setTherapists(data);
+          setTherapists(merged);
           return;
         }
       }
@@ -576,7 +601,8 @@ export default function App() {
         queryClient.invalidateQueries({ queryKey: ['dashboard-sales', getAsiaJakartaStartOfDay()] });
         queryClient.invalidateQueries({ queryKey: ['transactions'] });
         fetchServices();
-        fetchCustomers(); // FIX: Refresh customers after sync so newly-synced records appear in the UI
+        fetchCustomers();
+        fetchAppointments();
         runIntegrityAndAnomalyChecks();
       }
     };
@@ -1055,7 +1081,11 @@ export default function App() {
 
 
 
-  const updateAppointmentStatus = async (app: Appointment, newStatus: 'Scheduled' | 'In Progress' | 'Done' | 'Cancelled') => {
+  const updateAppointmentStatus = async (
+    app: Appointment,
+    newStatus: 'Scheduled' | 'In Progress' | 'Done' | 'Cancelled',
+    options?: { skipRemoteSync?: boolean }
+  ) => {
     const updatedApp = { ...app, status: newStatus };
     const dbPayload = {
       id: app.id,
@@ -1063,7 +1093,6 @@ export default function App() {
     };
 
     try {
-      // 1. Update local IndexedDB cache LOCAL_APPOINTMENT_CACHE
       const db = await openSecureDB();
       const tx = db.transaction('LOCAL_APPOINTMENT_CACHE', 'readwrite');
       const store = tx.objectStore('LOCAL_APPOINTMENT_CACHE');
@@ -1076,16 +1105,33 @@ export default function App() {
       }
       await tx.done;
 
-      // 2. Update React memory state
       setAppointments(prev => prev.map(a => a.id === app.id ? updatedApp : a));
 
-      // 3. Queue the UPDATE_APPOINTMENT status mutation
-      await safeAddToQueue({ type: 'UPDATE_APPOINTMENT', payload: dbPayload });
-      await loadQueueCounts();
+      if (options?.skipRemoteSync) return;
 
-      // 4. If online, trigger sync
+      let syncedDirectly = false;
       if (isOnline) {
-        triggerManualSync();
+        try {
+          const { supabase } = await import('./lib/supabaseClient');
+          const { data, error } = await supabase
+            .from('appointments')
+            .update({ status: newStatus })
+            .eq('id', app.id)
+            .select('id, status');
+          if (error) throw error;
+          if (!Array.isArray(data) || data.length === 0) {
+            throw new Error(`Appointment ${app.id} tidak diperbarui di server (0 baris terdampak)`);
+          }
+          syncedDirectly = true;
+        } catch (err) {
+          console.warn(`Direct appointment status update (${newStatus}) failed, queuing offline:`, err);
+        }
+      }
+
+      if (!syncedDirectly) {
+        await safeAddToQueue({ type: 'UPDATE_APPOINTMENT', payload: dbPayload });
+        await loadQueueCounts();
+        if (isOnline) triggerManualSync();
       }
     } catch (err: any) {
       console.error(`Failed to update appointment status to ${newStatus}:`, err);
@@ -1093,9 +1139,14 @@ export default function App() {
   };
 
   const handleAddAppointment = async (app: Appointment) => {
-    // Determine target ISO timestamp
-    const todayStr = new Date().toISOString().split('T')[0];
-    const appointmentTs = `${todayStr}T${app.startTime}:00.000Z`;
+    const todayWib = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+    const appointmentTs = app.appointment_ts || `${todayWib}T${app.startTime}:00+07:00`;
+    const enrichedApp: Appointment = { ...app, appointment_ts: appointmentTs };
 
     const dbPayload = {
       id: app.id,
@@ -1107,33 +1158,52 @@ export default function App() {
     };
 
     try {
-      // 1. Save to local IndexedDB cache LOCAL_APPOINTMENT_CACHE
       const db = await openSecureDB();
       const tx = db.transaction('LOCAL_APPOINTMENT_CACHE', 'readwrite');
-      await tx.objectStore('LOCAL_APPOINTMENT_CACHE').put(app);
+      await tx.objectStore('LOCAL_APPOINTMENT_CACHE').put(enrichedApp);
       await tx.done;
 
-      // 2. Add to React memory state
-      setAppointments(prev => [...prev, app]);
+      setAppointments(prev => [...prev, enrichedApp]);
 
-      // 3. Queue the CREATE_APPOINTMENT mutation
-      await safeAddToQueue({ type: 'CREATE_APPOINTMENT', payload: dbPayload });
-      await loadQueueCounts();
-
-      // 4. Notify system
-      setNotifications(prev => [`Jadwal booking baru untuk "${app.patientName}" berhasil disimpan secara lokal (offline queue).`, ...prev]);
-      setNotificationsCount(n => n + 1);
-
-      // 5. If online, trigger sync
+      let syncedDirectly = false;
       if (isOnline) {
-        triggerManualSync();
+        try {
+          const { supabase } = await import('./lib/supabaseClient');
+          const { error } = await supabase
+            .from('appointments')
+            .upsert(dbPayload)
+            .select('id');
+          if (error) throw error;
+          syncedDirectly = true;
+        } catch (err) {
+          console.warn('Direct appointment insert failed, queuing offline:', err);
+        }
       }
+
+      if (!syncedDirectly) {
+        await safeAddToQueue({ type: 'CREATE_APPOINTMENT', payload: dbPayload });
+        await loadQueueCounts();
+        if (isOnline) triggerManualSync();
+      }
+
+      setNotifications(prev => [
+        syncedDirectly
+          ? `Jadwal booking baru untuk "${app.patientName}" berhasil disimpan.`
+          : `Jadwal booking baru untuk "${app.patientName}" disimpan di antrean lokal (offline).`,
+        ...prev
+      ]);
+      setNotificationsCount(n => n + 1);
     } catch (err: any) {
       console.error("Failed to process appointment creation:", err);
     }
   };
 
-  const handleNewTransaction = async (grandTotal: number, updatedCustomersList?: Customer[], appointmentId?: string) => {
+  const handleNewTransaction = async (
+    grandTotal: number,
+    updatedCustomersList?: Customer[],
+    appointmentId?: string,
+    appointmentAlreadySynced?: boolean
+  ) => {
     if (isOnline) {
       if (updatedCustomersList) {
         setCustomers(updatedCustomersList);
@@ -1145,13 +1215,35 @@ export default function App() {
       setNotificationsCount(n => n + 1);
     }
 
-    // If checkout is linked to an appointment, mark appointment as Done
     if (appointmentId) {
       const app = appointments.find(a => a.id === appointmentId);
       if (app) {
-        await updateAppointmentStatus(app, 'Done');
+        await updateAppointmentStatus(app, 'Done', { skipRemoteSync: Boolean(appointmentAlreadySynced) });
       } else {
         setAppointments(prev => prev.map(a => a.id === appointmentId ? { ...a, status: 'Done' } : a));
+        if (!appointmentAlreadySynced) {
+          let syncedDirectly = false;
+          if (isOnline) {
+            try {
+              const { supabase } = await import('./lib/supabaseClient');
+              const { data, error } = await supabase
+                .from('appointments')
+                .update({ status: 'Done' })
+                .eq('id', appointmentId)
+                .select('id');
+              if (!error && Array.isArray(data) && data.length > 0) {
+                syncedDirectly = true;
+              }
+            } catch (err) {
+              console.warn('Direct fallback appointment Done update failed:', err);
+            }
+          }
+          if (!syncedDirectly) {
+            await safeAddToQueue({ type: 'UPDATE_APPOINTMENT', payload: { id: appointmentId, status: 'Done' } });
+            await loadQueueCounts();
+            if (isOnline) triggerManualSync();
+          }
+        }
       }
       setNotifications(prev => [`Booking #${appointmentId.substring(0, 8)} lunas & diset 'Done'!`, ...prev]);
       setNotificationsCount(n => n + 1);
@@ -1159,12 +1251,7 @@ export default function App() {
   };
 
   const handleAddTherapist = async (therapist: Therapist) => {
-    const payload = {
-      id: therapist.id,
-      nama: therapist.nama,
-      is_active: Boolean(therapist.is_active ?? true),
-      created_at: therapist.created_at || new Date().toISOString()
-    };
+    const payload = buildTherapistPayload(therapist);
 
     try {
       const db = await openSecureDB();
@@ -1174,17 +1261,29 @@ export default function App() {
 
       setTherapists(prev => [...prev, payload]);
 
-      await safeAddToQueue({ type: 'CREATE_THERAPIST', payload });
-      await loadQueueCounts();
-
-      setNotifications(prev => [`Terapis baru "${therapist.nama}" didaftarkan secara lokal.`, ...prev]);
-      setNotificationsCount(n => n + 1);
-
+      let syncedDirectly = false;
       if (isOnline) {
-        triggerManualSync();
+        try {
+          const { supabase } = await import('./lib/supabaseClient');
+          const { error } = await supabase.from('therapists').upsert(payload);
+          if (error) throw error;
+          syncedDirectly = true;
+        } catch (err) {
+          console.warn('Direct kapster insert failed, queuing offline:', err);
+        }
       }
+
+      if (!syncedDirectly) {
+        await safeAddToQueue({ type: 'CREATE_THERAPIST', payload });
+        await loadQueueCounts();
+        if (isOnline) triggerManualSync();
+      }
+
+      setNotifications(prev => [`Kapster baru "${therapist.nama}" didaftarkan.`, ...prev]);
+      setNotificationsCount(n => n + 1);
     } catch (err: any) {
-      console.error("Failed to process therapist creation:", err);
+      console.error("Failed to process kapster creation:", err);
+      throw err;
     }
   };
 
@@ -1194,40 +1293,54 @@ export default function App() {
       const tx = db.transaction('LOCAL_THERAPIST_CACHE', 'readwrite');
       const store = tx.objectStore('LOCAL_THERAPIST_CACHE');
       const cached = await store.get(id);
+      const current = cached || therapists.find(t => t.id === id);
 
-      if (!cached) {
-        throw new Error(`Therapist with ID ${id} not found in cache.`);
+      if (!current) {
+        throw new Error(`Kapster with ID ${id} not found.`);
       }
 
-      const updated = { ...cached, ...updates };
+      const updated: Therapist = { ...current, ...updates };
       await store.put(updated);
       await tx.done;
 
       setTherapists(prev => prev.map(t => t.id === id ? updated : t));
 
-      await safeAddToQueue({ type: 'UPDATE_THERAPIST', payload: { id, ...updates } });
-      await loadQueueCounts();
+      const dbUpdates = buildTherapistUpdatePayload(updates);
 
-      setNotifications(prev => [`Data terapis "${updated.nama}" diperbarui secara lokal.`, ...prev]);
-      setNotificationsCount(n => n + 1);
-
+      let syncedDirectly = false;
       if (isOnline) {
-        triggerManualSync();
+        try {
+          const { supabase } = await import('./lib/supabaseClient');
+          const { error } = await supabase.from('therapists').update(dbUpdates).eq('id', id);
+          if (error) throw error;
+          syncedDirectly = true;
+        } catch (err) {
+          console.warn('Direct kapster update failed, queuing offline:', err);
+        }
       }
+
+      if (!syncedDirectly) {
+        await safeAddToQueue({ type: 'UPDATE_THERAPIST', payload: { id, ...dbUpdates } });
+        await loadQueueCounts();
+        if (isOnline) triggerManualSync();
+      }
+
+      setNotifications(prev => [`Data kapster "${updated.nama}" diperbarui.`, ...prev]);
+      setNotificationsCount(n => n + 1);
     } catch (err: any) {
-      console.error("Failed to update therapist:", err);
+      console.error("Failed to update kapster:", err);
+      throw err;
     }
   };
 
   const handleSettleAppointment = async (app: Appointment) => {
-    // Move status to 'In Progress' via unified helper
     await updateAppointmentStatus(app, 'In Progress');
 
-    // Centralize preFilledCart draft details (align Guest Customer ID)
     setPosDraft({
       customerId: app.customer_id || '00000000-0000-0000-0000-000000000000',
       treatmentId: app.service_id,
-      appointmentId: app.id
+      appointmentId: app.id,
+      therapistId: app.therapist_id
     });
 
     // Redirect to POS tab
@@ -1495,6 +1608,9 @@ export default function App() {
                   safeModeViewModel={safeModeViewModel}
                   isOnline={isOnline}
                   hybridRevenue={hybridRevenue}
+                  therapists={therapists}
+                  commissionTxs={onlineSalesData.commissionTxs}
+                  offlineQueue={offlineQueue}
                 />
               </Suspense>
             ) : (
@@ -1526,6 +1642,7 @@ export default function App() {
                 isAuthReady={isAuthReady}
                 offlineQueue={offlineQueue}
                 onlineTransactions={onlineSalesData.rawTxs}
+                therapists={therapists}
               />
             ) : (
               <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">

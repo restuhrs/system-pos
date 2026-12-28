@@ -3,6 +3,17 @@
 // FSRMS v2.0 — Pure Selector Functions for Dashboard ViewModels
 // =========================================================================
 
+import { sanitizeCommissionRate } from './posCalculations';
+
+export interface SelectorTransactionItem {
+  service_id: string;
+  quantity?: number;
+  price_at_sale?: number;
+  therapist_id?: string | null;
+  commission_rate?: number;
+  commission_amount?: number;
+}
+
 export interface SelectorOfflineQueueItem {
   id: string;
   type: string;
@@ -10,6 +21,7 @@ export interface SelectorOfflineQueueItem {
     total_amount?: number;
     customer_id?: string | null;
     service_ids?: string[];
+    items?: SelectorTransactionItem[];
     payment_method?: 'Cash' | 'QRIS' | 'Bank Transfer' | null;
     shift_id?: string | null;
     status?: string;
@@ -29,7 +41,26 @@ export interface SelectorOnlineTransaction {
   shift_id?: string | null;
   status?: string;
   created_at?: string;
-  transaction_items?: Array<{ service_id: string }>;
+  transaction_items?: SelectorTransactionItem[];
+}
+
+export type CommissionPeriod = 'today' | 'week' | 'month';
+
+export interface BarberCommissionRow {
+  therapistId: string;
+  therapistName: string;
+  commissionRate: number;
+  serviceCount: number;
+  grossRevenue: number;
+  totalCommission: number;
+}
+
+export interface BarberCommissionReport {
+  rows: BarberCommissionRow[];
+  totalServices: number;
+  totalRevenue: number;
+  totalCommission: number;
+  unassignedServices: number;
 }
 
 const FALLBACK_GUEST_ID = '00000000-0000-0000-0000-000000000000';
@@ -531,5 +562,134 @@ export function selectHybridRevenueSeries(
     serverRevenueSeries,
     offlineDeltaSeries,
     conflictResolutionLog
+  };
+}
+
+function getCommissionPeriodCutoffMs(period: CommissionPeriod, referenceDate: Date = new Date()): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(referenceDate);
+
+  const y = parts.find(p => p.type === 'year')!.value;
+  const m = parts.find(p => p.type === 'month')!.value;
+  const d = parts.find(p => p.type === 'day')!.value;
+  const todayStartMs = new Date(`${y}-${m}-${d}T00:00:00+07:00`).getTime();
+
+  if (period === 'today') return todayStartMs;
+  if (period === 'week') return todayStartMs - 6 * 24 * 60 * 60 * 1000;
+  return new Date(`${y}-${m}-01T00:00:00+07:00`).getTime();
+}
+
+// Rekap otomatis komisi per kapster (online + antrean offline terdeduplikasi, tanpa Voided)
+export function selectBarberCommissionReport(
+  therapists: Array<{ id: string; nama: string; is_active?: boolean; commission_rate?: number }>,
+  onlineTxs: SelectorOnlineTransaction[],
+  offlineQueue: SelectorOfflineQueueItem[] = [],
+  period: CommissionPeriod = 'today',
+  referenceDate: Date = new Date()
+): BarberCommissionReport {
+  const cutoffMs = getCommissionPeriodCutoffMs(period, referenceDate);
+  const rowsMap = new Map<string, BarberCommissionRow>();
+
+  (therapists || []).forEach(t => {
+    if (t.is_active === false) return;
+    rowsMap.set(t.id, {
+      therapistId: t.id,
+      therapistName: t.nama,
+      commissionRate: sanitizeCommissionRate(t.commission_rate),
+      serviceCount: 0,
+      grossRevenue: 0,
+      totalCommission: 0,
+    });
+  });
+
+  const allTherapistLookup = new Map((therapists || []).map(t => [t.id, t]));
+  const seenTxIds = new Set<string>();
+  let unassignedServices = 0;
+
+  const isExcludedStatus = (status?: string) =>
+    status === 'Voided' || status === 'Cancelled' || status === 'Refunded';
+
+  const processTransaction = (
+    txId: string | undefined,
+    status: string | undefined,
+    createdAt: string | undefined,
+    items: SelectorTransactionItem[] | undefined
+  ) => {
+    if (!Array.isArray(items) || items.length === 0) return;
+    if (txId && seenTxIds.has(txId)) return;
+    if (txId) seenTxIds.add(txId);
+    if (isExcludedStatus(status)) return;
+
+    const txMs = createdAt ? new Date(createdAt).getTime() : Date.now();
+    if (!Number.isFinite(txMs) || txMs < cutoffMs) return;
+
+    items.forEach(item => {
+      const qty = Math.max(1, Math.floor(Number(item.quantity) || 1));
+      const price = Math.max(0, Number(item.price_at_sale) || 0);
+      const lineRevenue = Math.round(price * qty);
+
+      if (!item.therapist_id) {
+        unassignedServices += qty;
+        return;
+      }
+
+      let row = rowsMap.get(item.therapist_id);
+      if (!row) {
+        const ref = allTherapistLookup.get(item.therapist_id);
+        row = {
+          therapistId: item.therapist_id,
+          therapistName: ref?.nama || 'Kapster Nonaktif',
+          commissionRate: sanitizeCommissionRate(ref?.commission_rate ?? item.commission_rate),
+          serviceCount: 0,
+          grossRevenue: 0,
+          totalCommission: 0,
+        };
+        rowsMap.set(item.therapist_id, row);
+      }
+
+      const itemRate = sanitizeCommissionRate(item.commission_rate ?? row.commissionRate);
+      const itemCommission = item.commission_amount !== undefined && item.commission_amount !== null
+        ? Math.max(0, Math.round(Number(item.commission_amount) || 0))
+        : Math.round((lineRevenue * itemRate) / 100);
+
+      row.serviceCount += qty;
+      row.grossRevenue += lineRevenue;
+      row.totalCommission += itemCommission;
+    });
+  };
+
+  if (Array.isArray(onlineTxs)) {
+    onlineTxs.forEach(tx =>
+      processTransaction(tx.id, tx.status, tx.created_at, tx.transaction_items)
+    );
+  }
+
+  if (Array.isArray(offlineQueue)) {
+    offlineQueue.forEach(item => {
+      if (item.type !== 'CREATE_TRANSACTION' || !item.metadata) return;
+      processTransaction(item.id, item.metadata.status, item.created_at, item.metadata.items);
+    });
+  }
+
+  const rows = Array.from(rowsMap.values()).sort((a, b) =>
+    b.totalCommission - a.totalCommission ||
+    b.serviceCount - a.serviceCount ||
+    a.therapistName.localeCompare(b.therapistName)
+  );
+
+  const totalServices = rows.reduce((sum, r) => sum + r.serviceCount, 0);
+  const totalRevenue = rows.reduce((sum, r) => sum + r.grossRevenue, 0);
+  const totalCommission = rows.reduce((sum, r) => sum + r.totalCommission, 0);
+
+  return {
+    rows,
+    totalServices,
+    totalRevenue,
+    totalCommission,
+    unassignedServices,
   };
 }

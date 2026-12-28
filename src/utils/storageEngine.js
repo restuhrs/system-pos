@@ -731,6 +731,14 @@ export async function safeAddToQueue(mutationData, isMigration = false) {
       total_amount: Number(mutationData.payload?.total_amount) || 0,
       customer_id: mutationData.payload?.customer_id || null,
       service_ids: mutationData.payload?.cart?.map(item => item.service_id) || [],
+      items: (mutationData.payload?.items || mutationData.payload?.cart || []).map(item => ({
+        service_id: item.service_id,
+        therapist_id: item.therapist_id || null,
+        price_at_sale: Number(item.price_at_sale ?? item.harga_jual) || 0,
+        quantity: Math.max(1, Number(item.quantity) || 1),
+        commission_rate: Number(item.commission_rate) || 0,
+        commission_amount: Number(item.commission_amount) || 0
+      })),
       payment_method: mutationData.payload?.payment_method || null,
       shift_id: mutationData.payload?.shift_id || null
     } : mutationData.type === 'CREATE_CASH_SHIFT' ? {

@@ -19,6 +19,7 @@ import {
 import { supabase } from '../lib/supabaseClient';
 import { generateSalt, hashPassword } from '../utils/crypto';
 import { SystemUser, Therapist } from '../types';
+import { sanitizeCommissionRate } from '../utils/posCalculations';
 
 interface UserManagementViewProps {
   therapists?: Therapist[];
@@ -54,11 +55,11 @@ export default function UserManagementView({
   });
   const [showPassword, setShowPassword] = useState(false);
 
-  // Therapist states
   const [therapistSearchTerm, setTherapistSearchTerm] = useState('');
   const [isTherapistDrawerOpen, setIsTherapistDrawerOpen] = useState(false);
   const [editingTherapist, setEditingTherapist] = useState<Therapist | null>(null);
   const [therapistNameInput, setTherapistNameInput] = useState('');
+  const [therapistCommissionInput, setTherapistCommissionInput] = useState('0');
 
   const fetchUsers = async () => {
     setIsLoading(true);
@@ -180,7 +181,6 @@ export default function UserManagementView({
     }
   };
 
-  // Therapist event handlers
   const handleTherapistSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -188,30 +188,42 @@ export default function UserManagementView({
 
     const name = therapistNameInput.trim();
     if (name.length < 2) {
-      setErrorMsg('Nama terapis minimal 2 karakter.');
+      setErrorMsg('Nama kapster minimal 2 karakter.');
       return;
     }
+
+    const parsedRate = Number(therapistCommissionInput.trim() === '' ? '0' : therapistCommissionInput);
+    if (!Number.isFinite(parsedRate) || parsedRate < 0 || parsedRate > 100) {
+      setErrorMsg('Persentase komisi kapster harus antara 0% sampai 100%.');
+      return;
+    }
+    const commissionRate = sanitizeCommissionRate(parsedRate);
 
     setActionLoading('therapist-submit');
     try {
       if (editingTherapist) {
-        await onUpdateTherapist(editingTherapist.id, { nama: name });
-        setSuccessMsg(`Nama terapis berhasil diperbarui menjadi "${name}".`);
+        await onUpdateTherapist(editingTherapist.id, {
+          nama: name,
+          commission_rate: commissionRate,
+        });
+        setSuccessMsg(`Data kapster "${name}" (${commissionRate}%) berhasil diperbarui.`);
       } else {
         const newTherapist: Therapist = {
           id: crypto.randomUUID(),
           nama: name,
-          is_active: true
+          is_active: true,
+          commission_rate: commissionRate,
         };
         await onAddTherapist(newTherapist);
-        setSuccessMsg(`Terapis baru "${name}" berhasil didaftarkan.`);
+        setSuccessMsg(`Kapster baru "${name}" (${commissionRate}%) berhasil didaftarkan.`);
       }
       setIsTherapistDrawerOpen(false);
       setTherapistNameInput('');
+      setTherapistCommissionInput('0');
       setEditingTherapist(null);
     } catch (err: any) {
-      console.error('[UserManagement] Therapist submit failed:', err);
-      setErrorMsg(err.message || 'Gagal menyimpan data terapis.');
+      console.error('[UserManagement] Kapster submit failed:', err);
+      setErrorMsg(err.message || 'Gagal menyimpan data kapster.');
     } finally {
       setActionLoading(null);
     }
@@ -226,10 +238,10 @@ export default function UserManagementView({
     try {
       const nextStatus = !therapist.is_active;
       await onUpdateTherapist(therapist.id, { is_active: nextStatus });
-      setSuccessMsg(`Status terapis "${therapist.nama}" berhasil ${nextStatus ? 'diaktifkan' : 'dinonaktifkan'}.`);
+      setSuccessMsg(`Status kapster "${therapist.nama}" berhasil ${nextStatus ? 'diaktifkan' : 'dinonaktifkan'}.`);
     } catch (err: any) {
-      console.error('[UserManagement] Failed to update therapist status:', err);
-      setErrorMsg('Gagal memperbarui status aktif terapis.');
+      console.error('[UserManagement] Failed to update kapster status:', err);
+      setErrorMsg('Gagal memperbarui status aktif kapster.');
     } finally {
       setActionLoading(null);
     }
@@ -265,13 +277,14 @@ export default function UserManagementView({
             } else {
               setEditingTherapist(null);
               setTherapistNameInput('');
+              setTherapistCommissionInput('0');
               setIsTherapistDrawerOpen(true);
             }
           }}
           className="bg-[#0089CB] text-white hover:bg-[#0C3B54] hover:shadow-premium-md transition-all font-bold px-4 min-h-[48px] rounded-xl flex items-center gap-1.5 shadow-premium-sm text-xs cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          {activeTab === 'staff' ? 'Add Staff Account' : 'Add Therapist'}
+          {activeTab === 'staff' ? 'Add Staff Account' : 'Tambah Kapster'}
         </button>
       </div>
 
@@ -303,7 +316,7 @@ export default function UserManagementView({
               : 'border-transparent text-ink-muted hover:text-ink'
           }`}
         >
-          Daftar Terapis / Barber
+          Daftar Kapster
         </button>
       </div>
 
@@ -456,24 +469,24 @@ export default function UserManagementView({
                 </span>
                 <input 
                   type="text"
-                  placeholder="Cari terapis berdasarkan nama..."
+                  placeholder="Cari kapster berdasarkan nama..."
                   value={therapistSearchTerm}
                   onChange={(e) => setTherapistSearchTerm(e.target.value)}
                   className="w-full min-h-[48px] bg-surface border border-border rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-ink focus:outline-none focus:border-[#0089CB] placeholder:text-ink-muted/60"
                 />
               </div>
               <span className="text-[10px] font-bold text-ink-accent font-mono bg-brand-soft px-3 py-1.5 rounded-xl border border-border-brand-soft flex-shrink-0">
-                Total: {filteredTherapists.length} Terapis Terdaftar
+                Total: {filteredTherapists.length} Kapster Terdaftar
               </span>
             </div>
 
-            {/* Therapist Table list */}
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-surface-dim/10 border-b border-border text-ink-muted">
-                    <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Nama Terapis</th>
-                    <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Status Agenda</th>
+                    <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Nama Kapster</th>
+                    <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Komisi (%)</th>
+                    <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Status</th>
                     <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider text-right">Aksi</th>
                   </tr>
                 </thead>
@@ -492,6 +505,11 @@ export default function UserManagementView({
                           </div>
                         </td>
                         <td className="py-4 px-6">
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold font-mono bg-brand-soft text-ink-accent border border-border-brand-soft">
+                            {sanitizeCommissionRate(therapist.commission_rate)}%
+                          </span>
+                        </td>
+                        <td className="py-4 px-6">
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-bold border ${
                             therapist.is_active ? 'bg-success-soft text-success-ink border-success-border' : 'bg-danger-soft text-danger-ink border-danger-border'
                           }`}>
@@ -504,6 +522,7 @@ export default function UserManagementView({
                               onClick={() => {
                                 setEditingTherapist(therapist);
                                 setTherapistNameInput(therapist.nama);
+                                setTherapistCommissionInput(String(sanitizeCommissionRate(therapist.commission_rate)));
                                 setErrorMsg(null);
                                 setSuccessMsg(null);
                                 setIsTherapistDrawerOpen(true);
@@ -511,7 +530,7 @@ export default function UserManagementView({
                               className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 px-3 min-h-[48px] text-xs font-bold bg-transparent border-none cursor-pointer"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
-                              Edit Nama
+                              Edit
                             </button>
                             <button
                               onClick={() => handleToggleTherapistActive(therapist)}
@@ -542,8 +561,8 @@ export default function UserManagementView({
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={3} className="py-8 text-center text-xs text-ink-muted font-semibold">
-                        Tidak ditemukan hasil terapis yang cocok dengan pencarian.
+                      <td colSpan={4} className="py-8 text-center text-xs text-ink-muted font-semibold">
+                        Tidak ditemukan kapster yang cocok dengan pencarian.
                       </td>
                     </tr>
                   )}
@@ -719,7 +738,7 @@ export default function UserManagementView({
             <div className="px-8 py-6 border-b border-border flex justify-between items-center bg-surface-dim/20">
               <h3 className="text-base font-bold text-ink flex items-center gap-2">
                 <User className="w-5 h-5 text-brand-text" />
-                {editingTherapist ? 'Edit Therapist Name' : 'Register Therapist'}
+                {editingTherapist ? 'Edit Kapster' : 'Tambah Kapster'}
               </h3>
               <button 
                 onClick={() => setIsTherapistDrawerOpen(false)}
@@ -729,30 +748,48 @@ export default function UserManagementView({
               </button>
             </div>
 
-            {/* Form */}
             <form onSubmit={handleTherapistSubmit} className="flex-grow flex flex-col justify-between overflow-hidden">
               <div className="px-8 py-6 overflow-y-auto space-y-5 flex-1 text-xs">
                 <p className="text-xs font-semibold text-ink-muted">
                   {editingTherapist 
-                    ? 'Ubah nama terapis untuk ditampilkan pada jadwal booking dan struk thermal.' 
-                    : 'Daftarkan barber/terapis baru untuk penjadwalan layanan.'}
+                    ? 'Ubah nama dan tarif komisi kapster untuk penjadwalan, POS, dan laporan komisi.' 
+                    : 'Daftarkan kapster baru beserta tarif komisi persentase per layanan.'}
                 </p>
 
-                {/* Nama Lengkap */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-ink uppercase tracking-wider">Nama Terapis *</label>
+                  <label className="block text-[10px] font-bold text-ink uppercase tracking-wider">Nama Kapster *</label>
                   <input 
                     type="text" 
                     required
                     value={therapistNameInput}
                     onChange={(e) => setTherapistNameInput(e.target.value)}
-                    placeholder="Contoh: Aiko"
-                    className="w-full px-4 py-3 bg-surface-dim border border-border rounded-xl text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
+                    placeholder="Contoh: Budi"
+                    className="w-full min-h-[48px] px-4 py-3 bg-surface-dim border border-border rounded-xl text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
                   />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-[10px] font-bold text-ink uppercase tracking-wider">Tarif Komisi (%) *</label>
+                  <div className="relative">
+                    <input 
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="0.5"
+                      required
+                      value={therapistCommissionInput}
+                      onChange={(e) => setTherapistCommissionInput(e.target.value)}
+                      placeholder="Contoh: 35"
+                      className="w-full min-h-[48px] px-4 pr-10 py-3 bg-surface-dim border border-border rounded-xl text-xs font-mono font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
+                    />
+                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-ink-muted">%</span>
+                  </div>
+                  <p className="text-[10px] text-ink-muted font-medium">
+                    Dihitung otomatis dari subtotal layanan yang dikerjakan kapster (0–100%).
+                  </p>
                 </div>
               </div>
 
-              {/* Footer */}
               <div className="px-8 py-6 border-t border-border bg-surface-dim/20 flex justify-end gap-3.5">
                 <button 
                   type="button"
@@ -772,7 +809,7 @@ export default function UserManagementView({
                       Menyimpan...
                     </>
                   ) : (
-                    'Simpan Terapis'
+                    'Simpan Kapster'
                   )}
                 </button>
               </div>

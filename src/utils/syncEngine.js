@@ -10,7 +10,9 @@ import { failureSimulator } from './replayEngine';
 import {
   extractTransactionItems,
   buildTransactionHeader,
-  buildTransactionItemRows
+  buildTransactionItemRows,
+  buildTherapistPayload,
+  buildTherapistUpdatePayload
 } from './transactionPayload';
 
 function buildSyncResponse(ok, status, body) {
@@ -263,9 +265,9 @@ export function batchCoalesceMutations(mutations) {
     if (isParentA && !isParentB) return -1;
     if (isParentB && !isParentA) return 1;
 
-    // 2. Appointments before Transactions (due to transaction referencing appointment_id)
-    if (a.type === 'CREATE_APPOINTMENT' && b.type === 'CREATE_TRANSACTION') return -1;
-    if (b.type === 'CREATE_APPOINTMENT' && a.type === 'CREATE_TRANSACTION') return 1;
+    // 2. Appointments before updates & transactions (due to FK / row existence)
+    if (a.type === 'CREATE_APPOINTMENT' && (b.type === 'CREATE_TRANSACTION' || b.type === 'UPDATE_APPOINTMENT')) return -1;
+    if (b.type === 'CREATE_APPOINTMENT' && (a.type === 'CREATE_TRANSACTION' || a.type === 'UPDATE_APPOINTMENT')) return 1;
 
     // 3. Transactions before Close Shift
     if (a.type !== 'CLOSE_CASH_SHIFT' && b.type === 'CLOSE_CASH_SHIFT') return -1;
@@ -673,7 +675,6 @@ async function doFlushMutationQueue() {
         const payload = {
           status: mut.payload.status
         };
-        console.log('APPOINTMENT_PAYLOAD (UPDATE)', { id: mut.payload.id, ...payload });
 
         const query = supabase
           .from('appointments')
@@ -681,20 +682,18 @@ async function doFlushMutationQueue() {
           .eq('id', mut.payload.id)
           .select();
         query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
-        const { data, error, status, statusText } = await query;
+        const { data, error, status } = await query;
 
-        console.log('[SUPABASE_DIAGNOSTICS] appointment write: ' + JSON.stringify({
-          payload: { id: mut.payload.id, ...payload },
-          method: 'update()',
-          requestPath: 'offline queue write',
-          response: { data, error, status, statusText }
-        }));
+        const hasUpdatedRow = !error && Array.isArray(data) && data.length > 0;
+        const effectiveError = error || (!hasUpdatedRow
+          ? { message: `UPDATE_APPOINTMENT affected 0 rows for id=${mut.payload.id}` }
+          : null);
 
         response = {
-          ok: !error,
-          status: status,
-          json: async () => error ? error : data,
-          text: async () => JSON.stringify(error || data)
+          ok: hasUpdatedRow,
+          status: hasUpdatedRow ? status : (error ? status : 503),
+          json: async () => effectiveError || data,
+          text: async () => JSON.stringify(effectiveError || data)
         };
       } else if (mut.type === 'CREATE_TRANSACTION' || mut.type === 'UPDATE_TRANSACTION') {
         response = await syncTransactionMutation(mut);
@@ -743,40 +742,22 @@ async function doFlushMutationQueue() {
       } else if (mut.type === 'CREATE_THERAPIST') {
         const query = supabase
           .from('therapists')
-          .upsert({
-            id: mut.payload.id,
-            nama: mut.payload.nama,
-            is_active: Boolean(mut.payload.is_active ?? true),
-            created_at: mut.payload.created_at || new Date().toISOString()
-          })
+          .upsert(buildTherapistPayload(mut.payload))
           .select();
         query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
         const { data, error, status } = await query;
 
-        response = {
-          ok: !error,
-          status: status,
-          json: async () => error ? error : data,
-          text: async () => JSON.stringify(error || data)
-        };
+        response = buildSyncResponse(!error, status, error || data);
       } else if (mut.type === 'UPDATE_THERAPIST') {
         const query = supabase
           .from('therapists')
-          .update({
-            nama: mut.payload.nama,
-            is_active: mut.payload.is_active
-          })
+          .update(buildTherapistUpdatePayload(mut.payload))
           .eq('id', mut.payload.id)
           .select();
         query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
         const { data, error, status } = await query;
 
-        response = {
-          ok: !error,
-          status: status,
-          json: async () => error ? error : data,
-          text: async () => JSON.stringify(error || data)
-        };
+        response = buildSyncResponse(!error, status, error || data);
       }
 
       if (response) {
@@ -811,7 +792,7 @@ async function doFlushMutationQueue() {
               await queueStore.delete(targetId);
               console.log(`🎉 SUCCESS: ID ${targetId} resmi terhapus dari queue.`);
 
-              if (mut.payload?.id) {
+              if ((mut.type === 'CREATE_TRANSACTION' || mut.type === 'UPDATE_TRANSACTION') && mut.payload?.id) {
                 const cachedTx = await cacheStore.get(mut.payload.id);
                 if (cachedTx) {
                   cachedTx.status = 'Done';

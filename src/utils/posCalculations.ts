@@ -127,6 +127,23 @@ export function calculateDiscountAndTotal(
   return { discountAmount, grandTotal };
 }
 
+export function sanitizeCommissionRate(rate: unknown): number {
+  const parsed = Number(rate);
+  if (!Number.isFinite(parsed) || parsed <= 0) return 0;
+  return Math.min(100, Math.round(parsed * 100) / 100);
+}
+
+export function calculateItemCommission(
+  priceAtSale: number,
+  quantity: number,
+  commissionRate: number
+): number {
+  const safePrice = Math.max(0, Number(priceAtSale) || 0);
+  const safeQty = Math.max(1, Math.floor(Number(quantity) || 1));
+  const safeRate = sanitizeCommissionRate(commissionRate);
+  return Math.round((safePrice * safeQty * safeRate) / 100);
+}
+
 export function evaluateCashVariance(
   actualCashInput: string,
   expectedCash: number

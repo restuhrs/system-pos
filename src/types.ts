@@ -12,6 +12,7 @@ export interface Therapist {
   id: string;
   nama: string;
   is_active: boolean;
+  commission_rate?: number;
   created_at?: string;
 }
 
@@ -96,6 +97,8 @@ export interface Appointment {
 export interface CartItem {
   treatment: Treatment;
   quantity: number;
+  therapist_id?: string | null;
+  therapist_name?: string | null;
 }
 
 // -------------------------------------------------------------------------
@@ -134,6 +137,9 @@ export interface OfflineTransactionItem {
   service_id: string;
   price_at_sale: number;
   quantity: number;
+  therapist_id?: string | null;
+  commission_rate?: number;
+  commission_amount?: number;
 }
 
 // -------------------------------------------------------------------------

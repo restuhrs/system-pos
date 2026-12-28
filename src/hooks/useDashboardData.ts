@@ -25,6 +25,15 @@ const getAsiaJakartaYesterdayStart = (todayStartStr: string) => {
 };
 
 
+const getCommissionWindowStart = (todayStartStr: string) => {
+  const todayMs = new Date(todayStartStr).getTime();
+  const weekStartStr = new Date(todayMs - 6 * 24 * 60 * 60 * 1000).toISOString();
+  const monthStartStr = `${todayStartStr.slice(0, 8)}01T00:00:00+07:00`;
+  return new Date(weekStartStr).getTime() < new Date(monthStartStr).getTime()
+    ? weekStartStr
+    : monthStartStr;
+};
+
 export function useDashboardData(isOnline: boolean, userRole: string, isLoggedIn: boolean = true) {
   const [offlineQueue, setOfflineQueue] = useState<any[]>([]);
   const [quarantinedCount, setQuarantinedCount] = useState<number>(0);
@@ -116,8 +125,9 @@ export function useDashboardData(isOnline: boolean, userRole: string, isLoggedIn
       if (!isSupabaseReady) throw new Error('Supabase credentials not ready');
       const startOfDay = getAsiaJakartaStartOfDay();
       const startOfYesterday = getAsiaJakartaYesterdayStart(startOfDay);
+      const commissionWindowStart = getCommissionWindowStart(startOfDay);
 
-      // Query 1: Today's and Yesterday's transactions (fast-path)
+      // Satu query mencakup hari ini, kemarin, 7 hari, dan bulan berjalan untuk dashboard & komisi
       const { data: allTxs, error: txsError } = await supabase
         .from('transactions')
         .select(`
@@ -129,11 +139,15 @@ export function useDashboardData(isOnline: boolean, userRole: string, isLoggedIn
           shift_id,
           transaction_items (
             service_id,
-            quantity
+            quantity,
+            price_at_sale,
+            therapist_id,
+            commission_rate,
+            commission_amount
           )
         `)
         .eq('status', 'Done')
-        .gte('created_at', startOfYesterday);
+        .gte('created_at', commissionWindowStart);
         
       if (txsError) throw txsError;
 
@@ -205,6 +219,7 @@ export function useDashboardData(isOnline: boolean, userRole: string, isLoggedIn
 
       return {
         rawTxs: todayTxs,
+        commissionTxs: allTxs || [],
         serverRevenue,
         count,
         sum,
@@ -226,6 +241,7 @@ export function useDashboardData(isOnline: boolean, userRole: string, isLoggedIn
     integrityReport,
     onlineSalesData: onlineSalesData || {
       rawTxs: [],
+      commissionTxs: [],
       serverRevenue: [],
       count: 0,
       sum: 0,

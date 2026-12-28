@@ -17,7 +17,9 @@ import { batchCoalesceMutations } from './utils/syncEngine';
 import {
   extractTransactionItems,
   buildTransactionHeader,
-  buildTransactionItemRows
+  buildTransactionItemRows,
+  buildTherapistPayload,
+  buildTherapistUpdatePayload
 } from './utils/transactionPayload';
 
 // Global SW Crash Telemetry — harus SETELAH import (ES module spec)
@@ -275,7 +277,7 @@ async function backgroundSyncFlush() {
         const bodyObj = {
           status: mut.payload.status
         };
-        response = await fetch(`${supabaseUrl}/rest/v1/appointments?id=eq.${mut.payload.id}`, {
+        response = await fetch(`${supabaseUrl}/rest/v1/appointments?id=eq.${encodeURIComponent(mut.payload.id)}`, {
           method: 'PATCH',
           headers: {
             ...headers,
@@ -284,22 +286,12 @@ async function backgroundSyncFlush() {
           body: JSON.stringify(bodyObj)
         });
 
-        // Instrument response logging
-        const responseClone = response.clone();
-        const responseText = await responseClone.text().catch(() => '');
-        let responseJson = null;
-        try { responseJson = JSON.parse(responseText); } catch(e) {}
-        console.log('[SUPABASE_DIAGNOSTICS] appointment write: ' + JSON.stringify({
-          payload: { id: mut.payload.id, ...bodyObj },
-          method: 'update()',
-          requestPath: 'service worker replay',
-          response: {
-            data: response.ok ? responseJson : null,
-            error: !response.ok ? (responseJson || responseText) : null,
-            status: response.status,
-            statusText: response.statusText
+        if (response.ok) {
+          const updatedRows = await response.clone().json().catch(() => null);
+          if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
+            throw new Error(`UPDATE_APPOINTMENT affected 0 rows for id=${mut.payload.id}`);
           }
-        }));
+        }
 
       } else if (mut.type === 'CREATE_SERVICE') {
         // Upsert service baru ke tabel services
@@ -409,6 +401,37 @@ async function backgroundSyncFlush() {
             throw new Error(`Transaction finalize failed [${response.status}]: ${errBody}`);
           }
         }
+      } else if (mut.type === 'CREATE_THERAPIST') {
+        response = await fetch(`${supabaseUrl}/rest/v1/therapists`, {
+          method: 'POST',
+          headers: {
+            ...headers,
+            'Prefer': 'resolution=merge-duplicates,return=representation'
+          },
+          body: JSON.stringify(buildTherapistPayload(mut.payload))
+        });
+
+        if (!response.ok) {
+          const errBody = await response.text().catch(() => response.statusText);
+          throw new Error(`Therapist upsert failed [${response.status}]: ${errBody}`);
+        }
+      } else if (mut.type === 'UPDATE_THERAPIST') {
+        response = await fetch(
+          `${supabaseUrl}/rest/v1/therapists?id=eq.${encodeURIComponent(mut.payload.id)}`,
+          {
+            method: 'PATCH',
+            headers: {
+              ...headers,
+              'Prefer': 'return=representation'
+            },
+            body: JSON.stringify(buildTherapistUpdatePayload(mut.payload))
+          }
+        );
+
+        if (!response.ok) {
+          const errBody = await response.text().catch(() => response.statusText);
+          throw new Error(`Therapist update failed [${response.status}]: ${errBody}`);
+        }
       }
 
       // Step 4: Tandai sukses — hapus dari queue, update cache status
@@ -419,16 +442,18 @@ async function backgroundSyncFlush() {
           const localCacheStore = successTx.objectStore('LOCAL_TRANSACTION_CACHE');
 
           await localQueueStore.delete(mut.queueId);
-          const cachedTx = await localCacheStore.get(mut.payload.id);
-          if (cachedTx) {
-            cachedTx.status = 'Done';
-            await localCacheStore.put(cachedTx);
-          } else {
-            await localCacheStore.put({
-              id: mut.payload.id,
-              status: 'Done',
-              created_at: mut.payload.created_at || new Date().toISOString()
-            });
+          if ((mut.type === 'CREATE_TRANSACTION' || mut.type === 'UPDATE_TRANSACTION') && mut.payload?.id) {
+            const cachedTx = await localCacheStore.get(mut.payload.id);
+            if (cachedTx) {
+              cachedTx.status = 'Done';
+              await localCacheStore.put(cachedTx);
+            } else {
+              await localCacheStore.put({
+                id: mut.payload.id,
+                status: 'Done',
+                created_at: mut.payload.created_at || new Date().toISOString()
+              });
+            }
           }
           await successTx.done;
           successCount++;

@@ -22,9 +22,17 @@ import {
   Database,
   RefreshCw,
   UserCheck,
-  CheckCircle2
+  CheckCircle2,
+  Scissors
 } from 'lucide-react';
 import CloseShiftModal from './CloseShiftModal';
+import { Therapist } from '../types';
+import {
+  CommissionPeriod,
+  SelectorOfflineQueueItem,
+  SelectorOnlineTransaction,
+  selectBarberCommissionReport
+} from '../utils/dashboardSelectors';
 
 interface DashboardViewProps {
   userRole: 'Owner/Manager' | 'Kasir/Front Desk' | 'Terapis';
@@ -78,6 +86,9 @@ interface DashboardViewProps {
     offlineDeltaSeries: Array<{ date: string; total: number }>;
     conflictResolutionLog: Array<{ type: string; message: string; timestamp: string }>;
   };
+  therapists?: Therapist[];
+  commissionTxs?: SelectorOnlineTransaction[];
+  offlineQueue?: SelectorOfflineQueueItem[];
 }
 
 function getISOWeekString(dateStr: string): string {
@@ -138,7 +149,10 @@ export default function DashboardView({
     serverRevenueSeries: [],
     offlineDeltaSeries: [],
     conflictResolutionLog: []
-  }
+  },
+  therapists = [],
+  commissionTxs = [],
+  offlineQueue = []
 }: DashboardViewProps) {
   const {
     finalRevenueSeries = [],
@@ -164,6 +178,12 @@ export default function DashboardView({
   const [isCloseShiftModalOpen, setIsCloseShiftModalOpen] = useState(false);
   const [isSystemDiagnosticsOpen, setIsSystemDiagnosticsOpen] = useState(false);
   const [timeScale, setTimeScale] = useState<'keseluruhan' | 'harian' | 'mingguan' | 'bulanan' | 'tahunan'>('keseluruhan');
+  const [commissionPeriod, setCommissionPeriod] = useState<CommissionPeriod>('today');
+
+  const commissionReport = useMemo(
+    () => selectBarberCommissionReport(therapists, commissionTxs, offlineQueue, commissionPeriod),
+    [therapists, commissionTxs, offlineQueue, commissionPeriod]
+  );
 
   // 1. Generate scale dataset dynamically based on selected timeScale using actual transaction data
   const activeScaleData = useMemo(() => {
@@ -820,6 +840,111 @@ export default function DashboardView({
             Hanya pengguna dengan peran <strong>Owner/Manager</strong> yang diizinkan untuk melihat data analitik dan finansial.
           </p>
         </div>
+      )}
+
+      {userRole === 'Owner/Manager' && (
+        <section className="bg-surface border border-border rounded-2xl p-6 shadow-premium-md space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-brand-soft border border-border-brand-soft flex items-center justify-center text-ink-accent">
+                <Scissors className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-ink">Laporan Komisi Kapster</h3>
+                <p className="text-[11px] text-ink-muted font-medium">
+                  Rekap otomatis dari layanan selesai (online &amp; antrean offline).
+                </p>
+              </div>
+            </div>
+
+            <div className="flex bg-brand-soft p-0.5 rounded-xl border border-border-brand-soft self-start sm:self-auto">
+              {([
+                { key: 'today', label: 'Hari Ini' },
+                { key: 'week', label: '7 Hari' },
+                { key: 'month', label: 'Bulan Ini' },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setCommissionPeriod(opt.key)}
+                  className={`text-[10px] font-bold px-3.5 min-h-[48px] rounded-lg transition-all uppercase tracking-wider cursor-pointer whitespace-nowrap ${
+                    commissionPeriod === opt.key
+                      ? 'bg-[#0089CB] text-white shadow-[0_2px_8px_rgba(15,23,42,0.14)]'
+                      : 'text-ink-accent/85 hover:text-ink-accent hover:bg-surface/80'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="bg-surface-dim border border-border rounded-xl p-3.5">
+              <span className="text-[10px] font-bold text-ink-muted uppercase tracking-wider block">Total Layanan Kapster</span>
+              <span className="text-base font-extrabold text-ink font-mono mt-1 block">{commissionReport.totalServices} Layanan</span>
+            </div>
+            <div className="bg-surface-dim border border-border rounded-xl p-3.5">
+              <span className="text-[10px] font-bold text-ink-muted uppercase tracking-wider block">Omset Layanan Kapster</span>
+              <span className="text-base font-extrabold text-ink font-mono mt-1 block">
+                Rp {commissionReport.totalRevenue.toLocaleString('id-ID')}
+              </span>
+            </div>
+            <div className="bg-brand-soft border border-border-brand-soft rounded-xl p-3.5">
+              <span className="text-[10px] font-bold text-ink-accent uppercase tracking-wider block">Total Komisi Otomatis</span>
+              <span className="text-base font-extrabold text-brand-text font-mono mt-1 block">
+                Rp {commissionReport.totalCommission.toLocaleString('id-ID')}
+              </span>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto border border-border rounded-xl">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-surface-dim/40 border-b border-border text-ink-muted">
+                  <th className="py-3 px-4 text-[10px] font-bold uppercase tracking-wider">Kapster</th>
+                  <th className="py-3 px-4 text-[10px] font-bold uppercase tracking-wider text-center">Tarif</th>
+                  <th className="py-3 px-4 text-[10px] font-bold uppercase tracking-wider text-right">Layanan</th>
+                  <th className="py-3 px-4 text-[10px] font-bold uppercase tracking-wider text-right">Omset Layanan</th>
+                  <th className="py-3 px-4 text-[10px] font-bold uppercase tracking-wider text-right">Total Komisi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60 text-xs">
+                {commissionReport.rows.length > 0 ? (
+                  commissionReport.rows.map((row) => (
+                    <tr key={row.therapistId} className="hover:bg-surface-dim/20 transition-colors">
+                      <td className="py-3.5 px-4 font-bold text-ink">{row.therapistName}</td>
+                      <td className="py-3.5 px-4 text-center font-mono font-bold text-ink-accent">
+                        {row.commissionRate}%
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-mono font-semibold text-ink">
+                        {row.serviceCount}
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-mono font-semibold text-ink-body whitespace-nowrap">
+                        Rp {row.grossRevenue.toLocaleString('id-ID')}
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-mono font-extrabold text-brand-text whitespace-nowrap">
+                        Rp {row.totalCommission.toLocaleString('id-ID')}
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={5} className="py-8 text-center text-xs text-ink-muted font-semibold">
+                      Belum ada kapster terdaftar. Tambahkan kapster dan tarif komisi di menu Manajemen Staf.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {commissionReport.unassignedServices > 0 && (
+            <p className="text-[11px] text-ink-muted font-medium">
+              Catatan: terdapat {commissionReport.unassignedServices} layanan pada periode ini tanpa kapster (komisi Rp 0).
+            </p>
+          )}
+        </section>
       )}
 
       {/* ────────────────── 3. APPOINTMENTS + QUEUE HEALTH + SHIFT OPERATION ────────────────── */}
