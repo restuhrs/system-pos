@@ -80,7 +80,12 @@ import {
   buildWalkinPayload,
   buildWalkinUpdatePayload
 } from './utils/transactionPayload';
-import { getTodayJakartaDateKey, selectChairStates } from './utils/walkinQueue';
+import {
+  checkWalkinChairConflict,
+  getTodayJakartaDateKey,
+  resolveServiceIds,
+  selectChairStates,
+} from './utils/walkinQueue';
 import { getQueueCount, safeAddToQueue, getOfflineSalesAggregate, bootstrapPublicCredentials, openSecureDB } from './utils/storageEngine';
 import { runCustomerIdRecovery, hasInvalidCustomerIds } from './utils/recoveryMigration';
 import { runIntegrityCheck } from './utils/integrityChecker';
@@ -224,7 +229,9 @@ export default function App() {
 
   const [posDraft, setPosDraft] = useState<{
     customerId: string;
+    customerName?: string;
     treatmentId?: string;
+    treatmentIds?: string[];
     appointmentId?: string;
     walkinId?: string;
     therapistId?: string;
@@ -407,6 +414,7 @@ export default function App() {
             }).replace(/\./g, ':');
             
             const serviceData = Array.isArray(a.services) ? a.services[0] : a.services;
+            const serviceIds = resolveServiceIds(serviceData?.id || a.service_id, a.service_ids);
             const duration = serviceData?.duration_minutes || 60;
             const endTs = new Date(startTs.getTime() + duration * 60 * 1000);
             const endTime = endTs.toLocaleTimeString('id-ID', {
@@ -424,12 +432,14 @@ export default function App() {
               customer_id: a.customer_id,
               therapist_id: a.therapist_id,
               therapistName: therapistData?.nama || 'Unknown',
-              service_id: serviceData?.id || '00000000-0000-0000-0000-000000000000',
+              service_id: serviceIds[0] || '00000000-0000-0000-0000-000000000000',
+              service_ids: serviceIds,
               patientName: customerData?.nama_lengkap || 'Walk-In Guest',
               startTime,
               endTime,
               label: serviceData?.nama_layanan || 'Layanan Barber',
               status: a.status || 'Scheduled',
+              is_paid: Boolean(a.is_paid),
               appointment_ts: a.appointment_ts
             };
           });
@@ -1192,18 +1202,18 @@ export default function App() {
     return false;
   };
 
-  const updateAppointmentStatus = async (
+  const updateAppointmentRecord = async (
     app: Appointment,
-    newStatus: 'Scheduled' | 'In Progress' | 'Done' | 'Cancelled',
+    updates: { status?: 'Scheduled' | 'In Progress' | 'Done' | 'Cancelled'; is_paid?: boolean },
     options?: { skipRemoteSync?: boolean }
   ) => {
-    const updatedApp = { ...app, status: newStatus };
+    const updatedApp: Appointment = { ...app, ...updates };
     try {
       const db = await openSecureDB();
       const tx = db.transaction('LOCAL_APPOINTMENT_CACHE', 'readwrite');
       const store = tx.objectStore('LOCAL_APPOINTMENT_CACHE');
       const cached = await store.get(app.id);
-      await store.put(cached ? { ...cached, status: newStatus } : updatedApp);
+      await store.put(cached ? { ...cached, ...updates } : updatedApp);
       await tx.done;
 
       setAppointments(prev => prev.map(a => a.id === app.id ? updatedApp : a));
@@ -1212,27 +1222,36 @@ export default function App() {
         table: 'appointments',
         action: 'update',
         id: app.id,
-        payload: { status: newStatus },
+        payload: updates,
         queueType: 'UPDATE_APPOINTMENT',
-        queuePayload: { id: app.id, status: newStatus },
+        queuePayload: { id: app.id, ...updates },
         skipRemoteSync: options?.skipRemoteSync
       });
     } catch (err: any) {
-      console.error(`Failed to update appointment status to ${newStatus}:`, err);
+      console.error('Failed to update appointment record:', err);
     }
   };
 
   const handleAddAppointment = async (app: Appointment) => {
     const appointmentTs = app.appointment_ts || `${getTodayJakartaDateKey()}T${app.startTime}:00+07:00`;
-    const enrichedApp: Appointment = { ...app, appointment_ts: appointmentTs };
+    const serviceIds = resolveServiceIds(app.service_id, app.service_ids);
+    const enrichedApp: Appointment = {
+      ...app,
+      service_id: serviceIds[0] || app.service_id,
+      service_ids: serviceIds,
+      is_paid: Boolean(app.is_paid ?? false),
+      appointment_ts: appointmentTs
+    };
 
     const dbPayload = {
       id: app.id,
       customer_id: app.customer_id || '00000000-0000-0000-0000-000000000000',
       therapist_id: app.therapist_id,
-      service_id: app.service_id,
+      service_id: enrichedApp.service_id,
+      service_ids: serviceIds,
       appointment_ts: appointmentTs,
-      status: app.status || 'Scheduled'
+      status: app.status || 'Scheduled',
+      is_paid: enrichedApp.is_paid
     };
 
     try {
@@ -1253,11 +1272,16 @@ export default function App() {
 
       setNotifications(prev => [
         syncedDirectly
-          ? `Jadwal booking baru untuk "${app.patientName}" berhasil disimpan.`
-          : `Jadwal booking baru untuk "${app.patientName}" disimpan di antrean lokal (offline).`,
+          ? `Booking "${app.patientName}" tersimpan — lanjutkan pembayaran.`
+          : `Booking "${app.patientName}" tersimpan lokal (offline).`,
         ...prev
       ]);
       setNotificationsCount(n => n + 1);
+
+      // Booking wajib bayar di depan: langsung arahkan ke Terminal POS
+      if (!enrichedApp.is_paid) {
+        await handleSettleAppointment(enrichedApp);
+      }
     } catch (err: any) {
       console.error("Failed to process appointment creation:", err);
     }
@@ -1285,20 +1309,20 @@ export default function App() {
     if (appointmentId) {
       const app = appointments.find(a => a.id === appointmentId);
       if (app) {
-        await updateAppointmentStatus(app, 'Done', { skipRemoteSync: Boolean(appointmentAlreadySynced) });
+        await updateAppointmentRecord(app, { is_paid: true }, { skipRemoteSync: Boolean(appointmentAlreadySynced) });
       } else {
-        setAppointments(prev => prev.map(a => a.id === appointmentId ? { ...a, status: 'Done' } : a));
+        setAppointments(prev => prev.map(a => a.id === appointmentId ? { ...a, is_paid: true } : a));
         await syncRecordOrQueue({
           table: 'appointments',
           action: 'update',
           id: appointmentId,
-          payload: { status: 'Done' },
+          payload: { is_paid: true },
           queueType: 'UPDATE_APPOINTMENT',
-          queuePayload: { id: appointmentId, status: 'Done' },
+          queuePayload: { id: appointmentId, is_paid: true },
           skipRemoteSync: Boolean(appointmentAlreadySynced)
         });
       }
-      setNotifications(prev => [`Booking #${appointmentId.substring(0, 8)} lunas & diset 'Done'!`, ...prev]);
+      setNotifications(prev => [`Booking #${appointmentId.substring(0, 8)} lunas.`, ...prev]);
       setNotificationsCount(n => n + 1);
     }
 
@@ -1308,20 +1332,20 @@ export default function App() {
       if (entry) {
         await updateWalkinEntry(
           entry,
-          { status: 'Done', completed_at: completedAt },
+          { status: 'Done', is_paid: true, completed_at: completedAt },
           { skipRemoteSync: Boolean(walkinAlreadySynced) }
         );
       } else {
         setWalkinQueue(prev =>
-          prev.map(w => w.id === walkinId ? { ...w, status: 'Done', completed_at: completedAt } : w)
+          prev.map(w => w.id === walkinId ? { ...w, status: 'Done', is_paid: true, completed_at: completedAt } : w)
         );
         await syncRecordOrQueue({
           table: 'walkin_queue',
           action: 'update',
           id: walkinId,
-          payload: { status: 'Done', completed_at: completedAt },
+          payload: { status: 'Done', is_paid: true, completed_at: completedAt },
           queueType: 'UPDATE_WALKIN',
-          queuePayload: { id: walkinId, status: 'Done', completed_at: completedAt },
+          queuePayload: { id: walkinId, status: 'Done', is_paid: true, completed_at: completedAt },
           skipRemoteSync: Boolean(walkinAlreadySynced)
         });
       }
@@ -1348,8 +1372,13 @@ export default function App() {
         queuePayload: dbPayload
       });
 
+      const assignedBarber = entry.assigned_therapist_id
+        ? therapists.find((t) => t.id === entry.assigned_therapist_id)
+        : undefined;
       setNotifications(prev => [
-        `Antrean #${String(entry.queue_number).padStart(2, '0')} (${entry.customer_name}) ditambahkan.`,
+        entry.status === 'In Chair' && assignedBarber
+          ? `Walk-in #${String(entry.queue_number).padStart(2, '0')} (${entry.customer_name}) mulai cukur di kursi ${assignedBarber.nama}.`
+          : `Antrean #${String(entry.queue_number).padStart(2, '0')} (${entry.customer_name}) masuk antrean tunggu.`,
         ...prev
       ]);
       setNotificationsCount(n => n + 1);
@@ -1390,11 +1419,23 @@ export default function App() {
 
   const handleAssignWalkinToChair = async (entry: WalkinQueueEntry, therapistId: string) => {
     const todayKey = getTodayJakartaDateKey();
+    const treatmentMap = new Map(treatments.map((t) => [t.id, t]));
     const chairState = selectChairStates(therapists, walkinQueue, todayKey, {
       appointments,
-      treatments
+      treatmentMap
     }).find(c => c.therapist.id === therapistId);
-    if (!chairState || chairState.status !== 'Available') return;
+    if (!chairState) return;
+
+    const conflictReason = checkWalkinChairConflict({
+      chair: chairState,
+      entry,
+      treatmentMap,
+    });
+    if (conflictReason) {
+      setNotifications(prev => [`Tidak dapat memasukkan ${entry.customer_name}: ${conflictReason}`, ...prev]);
+      setNotificationsCount(n => n + 1);
+      return;
+    }
 
     await updateWalkinEntry(entry, {
       status: 'In Chair',
@@ -1414,7 +1455,7 @@ export default function App() {
       status: 'Done',
       completed_at: new Date().toISOString()
     });
-    setNotifications(prev => [`Antrean ${entry.customer_name} selesai dilayani.`, ...prev]);
+    setNotifications(prev => [`Walk-in ${entry.customer_name} selesai cukur & kursi kembali tersedia.`, ...prev]);
     setNotificationsCount(n => n + 1);
   };
 
@@ -1428,15 +1469,18 @@ export default function App() {
   };
 
   const handleSettleWalkin = async (entry: WalkinQueueEntry) => {
+    const serviceIds = resolveServiceIds(entry.service_id, entry.service_ids);
     setPosDraft({
       customerId: entry.customer_id || '00000000-0000-0000-0000-000000000000',
-      treatmentId: entry.service_id || undefined,
+      customerName: entry.customer_name,
+      treatmentId: serviceIds[0] || undefined,
+      treatmentIds: serviceIds,
       walkinId: entry.id,
       therapistId: entry.assigned_therapist_id || entry.preferred_therapist_id || undefined
     });
     setCurrentTab('pos');
     setNotifications(prev => [
-      `Antrean ${entry.customer_name} dipindahkan ke POS Terminal. Selesaikan pembayaran untuk mengosongkan kursi.`,
+      `Tagihan walk-in ${entry.customer_name} dimuat ke POS.`,
       ...prev
     ]);
     setNotificationsCount(n => n + 1);
@@ -1526,30 +1570,36 @@ export default function App() {
   };
 
   const handleSettleAppointment = async (app: Appointment) => {
-    await updateAppointmentStatus(app, 'In Progress');
+    const serviceIds = resolveServiceIds(app.service_id, app.service_ids);
 
     setPosDraft({
       customerId: app.customer_id || '00000000-0000-0000-0000-000000000000',
-      treatmentId: app.service_id,
+      customerName: app.patientName,
+      treatmentId: serviceIds[0] || app.service_id,
+      treatmentIds: serviceIds,
       appointmentId: app.id,
       therapistId: app.therapist_id
     });
 
-    // Redirect to POS tab
     setCurrentTab('pos');
 
-    // Notify kasir
     setNotifications(prev => [
-      `Booking ${app.patientName} dipindahkan ke POS Terminal (Status: In Progress). Silakan selesaikan pembayaran.`,
+      `Booking ${app.patientName} siap dibayar.`,
       ...prev
     ]);
+    setNotificationsCount(n => n + 1);
+  };
+
+  const handleCompleteAppointment = async (app: Appointment) => {
+    await updateAppointmentRecord(app, { status: 'Done' });
+    setNotifications(prev => [`Booking ${app.patientName} selesai cukur.`, ...prev]);
     setNotificationsCount(n => n + 1);
   };
 
   const handleCancelAppointment = async (appId: string) => {
     const app = appointments.find(a => a.id === appId);
     if (!app) return;
-    await updateAppointmentStatus(app, 'Cancelled');
+    await updateAppointmentRecord(app, { status: 'Cancelled' });
     setNotifications(prev => [`Reservasi booking berhasil dibatalkan.`, ...prev]);
     setNotificationsCount(n => n + 1);
   };
@@ -1568,7 +1618,7 @@ export default function App() {
       case 'dashboard': return 'Dashboard';
       case 'pos': return 'POS Terminal';
       case 'history': return 'Riwayat Transaksi Hari Ini';
-      case 'walkin': return 'Antrean Walk-in & Kursi';
+      case 'walkin': return 'Papan Kursi & Antrean';
       case 'customers': return 'Customer Database';
       case 'catalog': return 'Service Catalog';
       case 'appointments': return 'Board Jadwal - Appointments';
@@ -1837,6 +1887,10 @@ export default function App() {
                 offlineQueue={offlineQueue}
                 onlineTransactions={onlineSalesData.rawTxs}
                 therapists={therapists}
+                appointments={appointments}
+                walkinQueue={walkinQueue}
+                onAddWalkin={handleAddWalkin}
+                onNavigateToWalkin={() => setCurrentTab('walkin')}
               />
             ) : (
               <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
@@ -1922,13 +1976,12 @@ export default function App() {
                 appointments={appointments}
                 therapists={therapists}
                 treatments={treatments}
-                customers={customers}
-                onAddWalkin={handleAddWalkin}
                 onAssignToChair={handleAssignWalkinToChair}
-                onCompleteWalkin={handleCompleteWalkin}
                 onCancelWalkin={handleCancelWalkin}
                 onSettleWalkin={handleSettleWalkin}
+                onCompleteWalkin={handleCompleteWalkin}
                 onSettleAppointment={handleSettleAppointment}
+                onCompleteAppointment={handleCompleteAppointment}
                 userRole={userRole}
               />
             </Suspense>
@@ -1949,6 +2002,7 @@ export default function App() {
                 therapistList={therapists}
                 onAddAppointment={handleAddAppointment}
                 onSettleAppointment={handleSettleAppointment}
+                onCompleteAppointment={handleCompleteAppointment}
                 onCancelAppointment={handleCancelAppointment}
                 userRole={userRole}
               />

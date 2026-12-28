@@ -1,12 +1,23 @@
-import React from 'react';
-import { Trash2, FileText, AlertCircle, CloudOff, Camera, CheckCircle, Info, ShoppingBag, Scissors } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { Trash2, FileText, AlertCircle, CloudOff, Camera, CheckCircle, Info, ShoppingBag, Scissors, Clock, Armchair } from 'lucide-react';
 import { CartItem, Customer, Discount, Therapist } from '../../types';
+import {
+  BarberChairState,
+  getPosBarberOptionConflict,
+  PosCartScheduleEvaluation,
+} from '../../utils/walkinQueue';
 import PaymentSelector from './PaymentSelector';
 
 interface CartPanelProps {
   cart: CartItem[];
   removeFromCart: (treatmentId: string) => void;
   barbers?: Therapist[];
+  chairStates?: BarberChairState[];
+  scheduleEvaluation?: PosCartScheduleEvaluation;
+  activeAppointmentId?: string;
+  activeWalkinId?: string;
+  nowMs?: number;
+  linkedScheduleLabel?: string | null;
   onSelectBarber?: (treatmentId: string, therapistId: string) => void;
   subtotal: number;
   discountAmount: number;
@@ -15,6 +26,8 @@ interface CartPanelProps {
   activeCustomer: Customer;
   selectedCustomerId: string;
   setSelectedCustomerId: (id: string) => void;
+  guestNameInput?: string;
+  setGuestNameInput?: (name: string) => void;
   customers: Customer[];
   CHECKOUT_V2_ENABLED: boolean;
   isCheckoutDisabled: boolean;
@@ -28,6 +41,7 @@ interface CartPanelProps {
   isCompressing: boolean;
   triggerFileSelect: () => void;
   handleCheckout: () => void;
+  onStartWalkin?: () => void;
   paymentMethod: 'Cash' | 'QRIS' | 'Bank Transfer';
   setPaymentMethod: (method: 'Cash' | 'QRIS' | 'Bank Transfer') => void;
   isOnline: boolean;
@@ -37,6 +51,12 @@ export default function CartPanel({
   cart,
   removeFromCart,
   barbers = [],
+  chairStates = [],
+  scheduleEvaluation,
+  activeAppointmentId,
+  activeWalkinId,
+  nowMs,
+  linkedScheduleLabel = null,
   onSelectBarber,
   subtotal,
   discountAmount,
@@ -45,6 +65,8 @@ export default function CartPanel({
   activeCustomer,
   selectedCustomerId,
   setSelectedCustomerId,
+  guestNameInput = '',
+  setGuestNameInput,
   customers,
   CHECKOUT_V2_ENABLED,
   isCheckoutDisabled,
@@ -58,11 +80,32 @@ export default function CartPanel({
   isCompressing,
   triggerFileSelect,
   handleCheckout,
+  onStartWalkin,
   paymentMethod,
   setPaymentMethod,
   isOnline,
 }: CartPanelProps) {
   
+  const chairByBarberId = useMemo(
+    () => new Map(chairStates.map((c) => [c.therapist.id, c])),
+    [chairStates]
+  );
+
+  const scheduleNotices = scheduleEvaluation?.notices ?? [];
+  const hasScheduleConflict = Boolean(scheduleEvaluation?.hasConflict);
+  const isWalkinGuestSelected = selectedCustomerId === '00000000-0000-0000-0000-000000000000';
+  const primaryChosenBarberId = cart.find((item) => item.therapist_id)?.therapist_id || null;
+  const canSeatWalkinNow = Boolean(
+    primaryChosenBarberId && chairByBarberId.get(primaryChosenBarberId)?.status === 'Available'
+  );
+  const showStartWalkinBtn = Boolean(onStartWalkin && !activeAppointmentId && !activeWalkinId);
+  const isStartWalkinDisabled = cart.length === 0 || hasScheduleConflict || hasPendingClose;
+  const checkoutLabel = activeAppointmentId
+    ? 'Bayar Booking & Print Struk'
+    : activeWalkinId
+      ? 'Selesaikan Bayar & Print Struk'
+      : 'Checkout & Print Struk';
+
   // Get dynamic loyalty tier badge classes
   const getTierGradient = (tier: string) => {
     switch (tier) {
@@ -79,42 +122,58 @@ export default function CartPanel({
   return (
     <aside className="w-full flex-shrink-0 flex flex-col h-full min-h-0 bg-surface border border-border rounded-2xl shadow-[0_8px_24px_rgba(15,23,42,0.05)] overflow-hidden font-sans">
       
-      {/* Customer Header Selector */}
-      <div className="p-4 border-b border-border bg-surface space-y-3 flex-shrink-0">
-        {CHECKOUT_V2_ENABLED ? (
-          <div className="p-3 bg-brand-soft border border-border-brand-soft rounded-xl flex items-start gap-2.5">
-            <Info className="w-4 h-4 text-ink-accent mt-0.5 flex-shrink-0" />
-            <span className="text-[10px] font-semibold text-ink-accent leading-relaxed">
-              Checkout Cepat Aktif — Data pelanggan dapat ditambahkan setelah transaksi selesai.
-            </span>
-          </div>
-        ) : (
-          <div className="flex justify-between items-center">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-sm font-bold text-ink-accent truncate">{activeCustomer.name}</h3>
+      {/* Scrollable Body: Pelanggan + Detail Pesanan + Verifikasi + Metode Pembayaran */}
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
+        {/* Customer Header Selector */}
+        <div className="p-3.5 border-b border-border bg-surface space-y-2 flex-shrink-0">
+          {CHECKOUT_V2_ENABLED ? (
+            <div className="p-3 bg-brand-soft border border-border-brand-soft rounded-xl flex items-start gap-2.5">
+              <Info className="w-4 h-4 text-ink-accent mt-0.5 flex-shrink-0" />
+              <span className="text-[10px] font-semibold text-ink-accent leading-relaxed">
+                Checkout Cepat Aktif — Data pelanggan dapat ditambahkan setelah transaksi selesai.
+              </span>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
                 <select
                   value={selectedCustomerId}
                   onChange={(e) => setSelectedCustomerId(e.target.value)}
-                  className="min-h-[48px] text-xs font-bold bg-brand-soft px-3 py-2 rounded-lg border border-border-brand-soft text-ink-accent focus:outline-none focus:border-[#0089CB] cursor-pointer"
+                  aria-label="Pilih pelanggan"
+                  className="flex-1 min-w-0 min-h-[48px] text-xs font-bold bg-brand-soft px-3 py-2 rounded-xl border border-border-brand-soft text-ink-accent focus:outline-none focus:border-[#0089CB] cursor-pointer"
                 >
                   {customers.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>
+                {!isWalkinGuestSelected && (
+                  <span className={`shrink-0 text-[9px] font-bold px-2 py-1 rounded-md uppercase tracking-wider bg-gradient-to-r ${getTierGradient(activeCustomer.tier)}`}>
+                    💎 {activeCustomer.tier}
+                  </span>
+                )}
               </div>
-              <span className={`mt-1.5 inline-block text-[9px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider bg-gradient-to-r ${getTierGradient(activeCustomer.tier)}`}>
-                💎 {activeCustomer.tier} MEMBER
-              </span>
+              {isWalkinGuestSelected && setGuestNameInput && (
+                <input
+                  type="text"
+                  value={guestNameInput}
+                  onChange={(e) => setGuestNameInput(e.target.value)}
+                  placeholder="Nama tamu walk-in (opsional)..."
+                  aria-label="Nama tamu walk-in"
+                  className="w-full min-h-[48px] px-3 py-2 rounded-xl text-xs font-semibold bg-surface-dim border border-border text-ink focus:outline-none focus:border-[#0089CB]"
+                />
+              )}
+              {linkedScheduleLabel && (
+                <div className="px-2.5 py-1.5 rounded-lg bg-brand-soft border border-border-brand-soft text-[10px] font-bold text-ink-accent flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{linkedScheduleLabel}</span>
+                </div>
+              )}
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
 
-      {/* Scrollable Middle Area (Cart Items + Offline Verification) */}
-      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
         {/* Cart Items List */}
-        <div className="flex-1 min-h-[110px] p-4 sm:p-5 flex flex-col gap-3 sm:gap-4">
+        <div className="flex-1 p-3.5 sm:p-4 flex flex-col gap-3">
         {cart.length > 0 ? (
           cart.map((item) => (
             <div key={item.treatment.id} className="border-b border-border/70 pb-3 space-y-2">
@@ -139,26 +198,51 @@ export default function CartPanel({
                 </div>
               </div>
 
-              {onSelectBarber && barbers.length > 0 && (
-                <div className="relative">
-                  <Scissors className="w-3.5 h-3.5 text-brand-text absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <select
-                    aria-label={`Pilih kapster untuk ${item.treatment.nama_layanan}`}
-                    value={item.therapist_id || ''}
-                    onChange={(e) => onSelectBarber(item.treatment.id, e.target.value)}
-                    className={`w-full min-h-[48px] pl-8 pr-3 py-2 rounded-xl text-xs font-semibold bg-surface-dim text-ink focus:outline-none focus:border-[#0089CB] cursor-pointer border transition-colors ${
-                      item.therapist_id ? 'border-border-brand-soft' : 'border-amber-400/60'
-                    }`}
-                  >
-                    <option value="">— Pilih Kapster (Opsional) —</option>
-                    {barbers.map((barber) => (
-                      <option key={barber.id} value={barber.id}>
-                        {barber.nama}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
+              {onSelectBarber && barbers.length > 0 && (() => {
+                const itemDuration = Math.max(1, item.treatment.duration || 60) * Math.max(1, item.quantity || 1);
+                return (
+                  <div className="relative">
+                    <Scissors className="w-3.5 h-3.5 text-brand-text absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <select
+                      aria-label={`Pilih kapster untuk ${item.treatment.nama_layanan}`}
+                      value={item.therapist_id || ''}
+                      onChange={(e) => onSelectBarber(item.treatment.id, e.target.value)}
+                      className={`w-full min-h-[48px] pl-8 pr-3 py-2 rounded-xl text-xs font-semibold bg-surface-dim text-ink focus:outline-none focus:border-[#0089CB] cursor-pointer border transition-colors ${
+                        item.therapist_id ? 'border-border-brand-soft' : 'border-amber-400/60'
+                      }`}
+                    >
+                      <option value="">— Pilih Kapster (Opsional) —</option>
+                      {barbers.map((barber) => {
+                        const chair = chairByBarberId.get(barber.id);
+                        const conflictTag = getPosBarberOptionConflict({
+                          chair,
+                          durationMins: itemDuration,
+                          activeAppointmentId,
+                          activeWalkinId,
+                          nowMs,
+                        });
+                        const isCurrentlySelected = item.therapist_id === barber.id;
+                        const suffix = conflictTag
+                          ? ` (${conflictTag})`
+                          : chair?.nextAppointment && chair.nextAppointment.startsInMinutes <= 45
+                            ? ` (Kosong · Booking ${chair.nextAppointment.appointment.startTime})`
+                            : chair
+                              ? ' (Kosong)'
+                              : '';
+                        return (
+                          <option
+                            key={barber.id}
+                            value={barber.id}
+                            disabled={Boolean(conflictTag) && !isCurrentlySelected}
+                          >
+                            {barber.nama}{suffix}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                );
+              })()}
             </div>
           ))
         ) : (
@@ -175,6 +259,24 @@ export default function CartPanel({
           </div>
         )}
         </div>
+
+        {scheduleNotices.length > 0 && (
+          <div className="px-4 pb-3 space-y-1.5">
+            {scheduleNotices.map((notice) => (
+              <p
+                key={notice.barberId}
+                className={`text-[10px] font-semibold rounded-lg px-2.5 py-1.5 border flex items-start gap-1.5 ${
+                  notice.severity === 'conflict'
+                    ? 'text-danger-ink bg-danger-soft border-danger-border'
+                    : 'text-warning-ink bg-warning-soft/70 border-warning-border'
+                }`}
+              >
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>{notice.message}</span>
+              </p>
+            ))}
+          </div>
+        )}
 
         {/* Offline Verification */}
         {requiresOfflineVerification && (
@@ -288,27 +390,37 @@ export default function CartPanel({
             </p>
           </div>
         )}
+
+        {/* Payment Selection */}
+        <div className="flex-shrink-0 mt-auto">
+          <PaymentSelector
+            paymentMethod={paymentMethod}
+            setPaymentMethod={setPaymentMethod}
+          />
+        </div>
       </div>
 
-      {/* Pricing Summary */}
-      <div className="p-4 bg-surface-dim border-t border-border space-y-2 text-xs font-semibold flex-shrink-0">
-        <div className="flex justify-between items-center gap-2">
-          <span className="text-ink-muted font-normal truncate">Subtotal</span>
-          <span className="font-bold font-mono text-ink-body whitespace-nowrap text-right flex-shrink-0">
-            Rp {subtotal.toLocaleString('id-ID')}
-          </span>
-        </div>
+      {/* Pinned Footer: Ringkasan Total & Tombol Aksi */}
+      <div className="px-4 py-3 bg-surface-dim border-t border-border space-y-1.5 text-xs font-semibold flex-shrink-0">
         {discountAmount > 0 && activeDiscount && (
-          <div className="flex justify-between items-center text-green-600 gap-2">
-            <span className="font-normal truncate">
-              Diskon ({activeDiscount.nama})
-            </span>
-            <span className="font-bold font-mono whitespace-nowrap text-right flex-shrink-0">
-              - Rp {discountAmount.toLocaleString('id-ID')}
-            </span>
-          </div>
+          <>
+            <div className="flex justify-between items-center gap-2">
+              <span className="text-ink-muted font-normal truncate">Subtotal</span>
+              <span className="font-bold font-mono text-ink-body whitespace-nowrap text-right flex-shrink-0">
+                Rp {subtotal.toLocaleString('id-ID')}
+              </span>
+            </div>
+            <div className="flex justify-between items-center text-green-600 gap-2">
+              <span className="font-normal truncate">
+                Diskon ({activeDiscount.nama})
+              </span>
+              <span className="font-bold font-mono whitespace-nowrap text-right flex-shrink-0">
+                - Rp {discountAmount.toLocaleString('id-ID')}
+              </span>
+            </div>
+          </>
         )}
-        <div className="pt-2.5 border-t border-border flex justify-between items-center gap-2">
+        <div className={`${discountAmount > 0 ? 'pt-2 border-t border-border' : ''} flex justify-between items-center gap-2`}>
           <span className="text-sm font-extrabold text-ink-accent truncate">Grand Total</span>
           <span className="text-sm font-extrabold text-ink-accent font-mono whitespace-nowrap text-right flex-shrink-0">
             Rp {grandTotal.toLocaleString('id-ID')}
@@ -316,16 +428,24 @@ export default function CartPanel({
         </div>
       </div>
 
-      {/* Payment Selection */}
-      <div className="flex-shrink-0">
-        <PaymentSelector
-          paymentMethod={paymentMethod}
-          setPaymentMethod={setPaymentMethod}
-        />
-      </div>
-
       {/* Checkout Execution Button */}
-      <div className="p-4 pt-3 bg-surface flex-shrink-0">
+      <div className="p-3.5 pt-2.5 bg-surface flex-shrink-0 space-y-2">
+        {showStartWalkinBtn && (
+          <button
+            type="button"
+            onClick={onStartWalkin}
+            disabled={isStartWalkinDisabled}
+            id="start-walkin-btn"
+            className={`w-full min-h-[48px] py-3 rounded-full font-bold uppercase tracking-wider text-xs transition-all flex items-center justify-center gap-2 border cursor-pointer ${
+              isStartWalkinDisabled
+                ? 'bg-surface-hover text-ink-muted border-border cursor-not-allowed opacity-60'
+                : 'bg-brand-soft text-ink-accent border-[#0089CB] hover:bg-[#0089CB] hover:text-white'
+            }`}
+          >
+            <Armchair className="w-4 h-4 flex-shrink-0" />
+            {canSeatWalkinNow ? 'Mulai Cukur (Bayar Nanti)' : 'Masuk Antrean (Bayar Nanti)'}
+          </button>
+        )}
         <button
           onClick={handleCheckout}
           disabled={isCheckoutDisabled}
@@ -337,12 +457,17 @@ export default function CartPanel({
           }`}
         >
           <FileText className="w-4 h-4 flex-shrink-0" />
-          Checkout &amp; Print Struk
+          {checkoutLabel}
         </button>
         {hasPendingClose ? (
           <p className="text-center text-[10px] text-[#C85C5C] font-bold uppercase tracking-wide mt-2 flex items-center justify-center gap-1">
             <AlertCircle className="w-3.5 h-3.5 text-[#C85C5C]" />
             Shift closed pending offline flush.
+          </p>
+        ) : hasScheduleConflict ? (
+          <p className="text-center text-[10px] text-[#C85C5C] font-bold uppercase tracking-wide mt-2 flex items-center justify-center gap-1">
+            <AlertCircle className="w-3.5 h-3.5 text-[#C85C5C]" />
+            Pilih kapster lain — bentrok jadwal booking/kursi.
           </p>
         ) : isCheckoutDisabled && cart.length > 0 ? (
           <p className="text-center text-[10px] text-[#C85C5C] font-bold uppercase tracking-wide mt-2">

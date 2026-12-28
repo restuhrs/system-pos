@@ -78,11 +78,13 @@ export interface Appointment {
   /** @deprecated Use therapistName instead. Kept for backward compat during migration. */
   therapist?: string;
   therapistTitle?: string;
-  service_id: string;            // FK → services.id (audit fix — service_id is mandatory)
-  label: string;                 // display: treatment name
+  service_id: string;            // FK → services.id (layanan utama / pertama)
+  service_ids?: string[];        // Multi-layanan yang dipilih
+  label: string;                 // display: treatment name(s)
   startTime: string;             // HH:MM format
   endTime: string;               // HH:MM format
   status?: 'Scheduled' | 'In Progress' | 'Done' | 'Cancelled';
+  is_paid?: boolean;
   isConflict?: boolean;
   conflictMessage?: string;
   dashed?: boolean;
@@ -100,9 +102,11 @@ export interface WalkinQueueEntry {
   customer_id?: string | null;
   customer_name: string;
   service_id?: string | null;
+  service_ids?: string[];
   preferred_therapist_id?: string | null;
   assigned_therapist_id?: string | null;
   status: WalkinQueueStatus;
+  is_paid?: boolean;
   notes?: string | null;
   started_at?: string | null;
   completed_at?: string | null;
@@ -131,6 +135,7 @@ export interface OfflineTransaction {
   processed_by: string;    // FK → users.id (casher tracking)
   operator_name?: string;  // Nama kasir aktif dari sesi shift harian
   appointment_id?: string; // Sourced from appointments.id (optional)
+  walkin_id?: string | null; // Sourced from walkin_queue.id (optional)
   discount_id?: string;    // Sourced from discounts.id (optional)
   discount_amount: number; // Recorded precise currency subtraction (mandatory)
   payment_method: 'Cash' | 'QRIS' | 'Bank Transfer';

@@ -21,7 +21,8 @@ import {
   buildTherapistPayload,
   buildTherapistUpdatePayload,
   buildWalkinPayload,
-  buildWalkinUpdatePayload
+  buildWalkinUpdatePayload,
+  buildAppointmentUpdatePayload
 } from './utils/transactionPayload';
 
 // Global SW Crash Telemetry — harus SETELAH import (ES module spec)
@@ -239,15 +240,21 @@ async function backgroundSyncFlush() {
         console.log(`[SYNC-TRACE][10a] SW CREATE_CUSTOMER response: status=${response.status} body=${respText.substring(0, 300)}`);
 
       } else if (mut.type === 'CREATE_APPOINTMENT') {
+        const primaryServiceId = (mut.payload.service_id && mut.payload.service_id !== '00000000-0000-0000-0000-000000000000')
+          ? mut.payload.service_id
+          : '11111111-1111-1111-1111-111111111111';
+        const serviceIds = Array.isArray(mut.payload.service_ids) && mut.payload.service_ids.length > 0
+          ? mut.payload.service_ids
+          : [primaryServiceId];
         const bodyObj = {
           id: mut.payload.id,
           customer_id: mut.payload.customer_id || '00000000-0000-0000-0000-000000000000',
           therapist_id: mut.payload.therapist_id,
-          service_id: (mut.payload.service_id && mut.payload.service_id !== '00000000-0000-0000-0000-000000000000') 
-            ? mut.payload.service_id 
-            : '11111111-1111-1111-1111-111111111111',
+          service_id: primaryServiceId,
+          service_ids: serviceIds,
           appointment_ts: mut.payload.appointment_ts || mut.payload.date || new Date().toISOString(),
-          status: mut.payload.status || 'Scheduled'
+          status: mut.payload.status || 'Scheduled',
+          is_paid: Boolean(mut.payload.is_paid ?? false)
         };
         response = await fetch(`${supabaseUrl}/rest/v1/appointments`, {
           method: 'POST',
@@ -276,9 +283,7 @@ async function backgroundSyncFlush() {
         }));
 
       } else if (mut.type === 'UPDATE_APPOINTMENT') {
-        const bodyObj = {
-          status: mut.payload.status
-        };
+        const bodyObj = buildAppointmentUpdatePayload(mut.payload);
         response = await fetch(`${supabaseUrl}/rest/v1/appointments?id=eq.${encodeURIComponent(mut.payload.id)}`, {
           method: 'PATCH',
           headers: {

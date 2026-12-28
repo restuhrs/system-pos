@@ -18,6 +18,7 @@ export interface RawTransactionPayload {
   customer_phone?: string | null;
   processed_by: string;
   appointment_id?: string | null;
+  walkin_id?: string | null;
   discount_id?: string | null;
   discount_amount?: number;
   payment_method: string;
@@ -53,6 +54,7 @@ export function buildTransactionHeader(
     customer_phone: payload.customer_phone || null,
     processed_by: payload.processed_by,
     appointment_id: payload.appointment_id || null,
+    walkin_id: payload.walkin_id || null,
     discount_id: payload.discount_id || null,
     discount_amount: payload.discount_amount || 0,
     payment_method: payload.payment_method,
@@ -121,26 +123,46 @@ export interface RawWalkinPayload {
   customer_id?: string | null;
   customer_name?: string;
   service_id?: string | null;
+  service_ids?: string[];
   preferred_therapist_id?: string | null;
   assigned_therapist_id?: string | null;
   status?: string;
+  is_paid?: boolean;
   notes?: string | null;
   started_at?: string | null;
   completed_at?: string | null;
   created_at?: string;
 }
 
+function normalizeServiceIdsList(primaryId?: string | null, list?: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const id of Array.isArray(list) ? list : []) {
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  if (primaryId && !seen.has(primaryId)) {
+    out.unshift(primaryId);
+  }
+  return out;
+}
+
 export function buildWalkinPayload(payload: RawWalkinPayload) {
+  const serviceIds = normalizeServiceIdsList(payload.service_id, payload.service_ids);
   return {
     id: payload.id,
     queue_date: payload.queue_date,
     queue_number: Math.max(1, Math.floor(Number(payload.queue_number) || 1)),
     customer_id: payload.customer_id || null,
     customer_name: (payload.customer_name || 'Tamu Walk-in').trim(),
-    service_id: payload.service_id || null,
+    service_id: serviceIds[0] || null,
+    service_ids: serviceIds,
     preferred_therapist_id: payload.preferred_therapist_id || null,
     assigned_therapist_id: payload.assigned_therapist_id || null,
     status: payload.status || 'Waiting',
+    is_paid: Boolean(payload.is_paid ?? false),
     notes: payload.notes || null,
     started_at: payload.started_at || null,
     completed_at: payload.completed_at || null,
@@ -151,11 +173,29 @@ export function buildWalkinPayload(payload: RawWalkinPayload) {
 export function buildWalkinUpdatePayload(updates: Partial<RawWalkinPayload>) {
   const result: Record<string, unknown> = {};
   if (updates.status !== undefined) result.status = updates.status;
+  if (updates.is_paid !== undefined) result.is_paid = Boolean(updates.is_paid);
   if (updates.assigned_therapist_id !== undefined) result.assigned_therapist_id = updates.assigned_therapist_id || null;
   if (updates.preferred_therapist_id !== undefined) result.preferred_therapist_id = updates.preferred_therapist_id || null;
-  if (updates.service_id !== undefined) result.service_id = updates.service_id || null;
+  if (updates.service_ids !== undefined) {
+    const normalized = normalizeServiceIdsList(updates.service_id, updates.service_ids);
+    result.service_ids = normalized;
+    result.service_id = normalized[0] || null;
+  } else if (updates.service_id !== undefined) {
+    result.service_id = updates.service_id || null;
+  }
   if (updates.notes !== undefined) result.notes = updates.notes || null;
   if (updates.started_at !== undefined) result.started_at = updates.started_at || null;
   if (updates.completed_at !== undefined) result.completed_at = updates.completed_at || null;
+  return result;
+}
+
+export function buildAppointmentUpdatePayload(updates: {
+  status?: string;
+  is_paid?: boolean;
+}) {
+  const result: Record<string, unknown> = {};
+  if (updates.status !== undefined) result.status = updates.status;
+  if (updates.is_paid !== undefined) result.is_paid = Boolean(updates.is_paid);
+  if (updates.is_paid !== undefined) result.is_paid = Boolean(updates.is_paid);
   return result;
 }

@@ -3,23 +3,28 @@ import {
   ChevronLeft, 
   ChevronRight, 
   Calendar, 
-  Clock, 
   AlertTriangle, 
   Users, 
   Plus,
   X,
-  Sparkles,
   CheckCircle,
-  HelpCircle
+  CreditCard
 } from 'lucide-react';
 import { Appointment, Customer, Treatment, Therapist, WalkinQueueEntry } from '../types';
-import { findActiveWalkinConflict, formatQueueCode } from '../utils/walkinQueue';
+import {
+  BookingSlotEvaluation,
+  evaluateBookingSlot,
+  formatWibTime,
+  resolveServiceIds,
+  summarizeSelectedServices,
+} from '../utils/walkinQueue';
 
 interface AppointmentsViewProps {
   appointments: Appointment[];
   walkinEntries?: WalkinQueueEntry[];
   onAddAppointment?: (app: Appointment) => void;
   onSettleAppointment?: (app: Appointment) => void;
+  onCompleteAppointment?: (app: Appointment) => void;
   onCancelAppointment?: (appId: string) => void;
   customers?: Customer[];
   treatments?: Treatment[];
@@ -155,17 +160,20 @@ function formatShortDayHeader(dateKey: string): { weekday: string; dayMonth: str
   };
 }
 
-function getAppointmentStatusBadge(status: string): { label: string; badgeClass: string; isCancelled: boolean } | null {
+function getAppointmentStatusBadge(
+  status: string,
+  isPaid?: boolean
+): { label: string; badgeClass: string; isCancelled: boolean } | null {
   if (status === 'Done') {
     return { label: 'Selesai', badgeClass: 'bg-success-soft text-success-ink border-success-border', isCancelled: false };
-  }
-  if (status === 'In Progress') {
-    return { label: 'Di POS', badgeClass: 'bg-warning-soft text-warning-ink border-warning-border', isCancelled: false };
   }
   if (status === 'Cancelled') {
     return { label: 'Batal', badgeClass: 'bg-danger-soft text-danger-ink border-danger-border', isCancelled: true };
   }
-  return null;
+  if (isPaid) {
+    return { label: 'Lunas', badgeClass: 'bg-success-soft text-success-ink border-success-border', isCancelled: false };
+  }
+  return { label: 'Belum Bayar', badgeClass: 'bg-warning-soft text-warning-ink border-warning-border', isCancelled: false };
 }
 
 export default function AppointmentsView({ 
@@ -173,18 +181,25 @@ export default function AppointmentsView({
   walkinEntries = [],
   onAddAppointment, 
   onSettleAppointment,
+  onCompleteAppointment,
   onCancelAppointment,
   customers = [], 
   treatments = [],
   therapistList,
   userRole
 }: AppointmentsViewProps) {
-  const todayDateKey = getJakartaDateKey();
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const todayDateKey = getJakartaDateKey(new Date(nowMs));
   const [selectedDateKey, setSelectedDateKey] = useState<string>(() => getJakartaDateKey());
   const [viewMode, setViewMode] = useState<'Hari' | 'Minggu'>('Hari');
   const [activeTooltip, setActiveTooltip] = useState<string | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [selectedAppIdForAction, setSelectedAppIdForAction] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const weekStartKey = useMemo(() => getMondayDateKey(selectedDateKey), [selectedDateKey]);
   const weekDateKeys = useMemo(
@@ -231,30 +246,71 @@ export default function AppointmentsView({
     therapistName: '',
     dateKey: todayDateKey,
     timeSlot: '11:00',
-    treatmentId: '',
+    treatmentIds: [] as string[],
     notes: ''
   });
+
+  const toggleBookingTreatment = (treatmentId: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      treatmentIds: prev.treatmentIds.includes(treatmentId)
+        ? prev.treatmentIds.filter((id) => id !== treatmentId)
+        : [...prev.treatmentIds, treatmentId],
+    }));
+  };
 
   const openBookingDrawer = (opts?: { dateKey?: string; timeSlot?: string; therapistId?: string }) => {
     const targetDate = opts?.dateKey ?? (selectedDateKey >= todayDateKey ? selectedDateKey : todayDateKey);
     if (targetDate < todayDateKey) return;
-    const chosenTherapist = opts?.therapistId
-      ? activeTherapists.find((t) => t.id === opts.therapistId)
-      : undefined;
+    const fallbackTherapist = activeTherapists[0];
+    const requestedTherapistId = opts?.therapistId || formData.therapistId || fallbackTherapist?.id || '';
+    const chosenTherapist = activeTherapists.find((t) => t.id === requestedTherapistId);
+    const targetTherapistId = chosenTherapist ? chosenTherapist.id : requestedTherapistId;
+    const targetTherapistName = chosenTherapist ? chosenTherapist.nama : formData.therapistName;
+
+    let nextTimeSlot = opts?.timeSlot ?? '';
+    if (!opts?.timeSlot) {
+      const firstOpen = hours.find(
+        (h) =>
+          evaluateBookingSlot({
+            timeSlot: h,
+            dateKey: targetDate,
+            therapistId: targetTherapistId,
+            therapistName: targetTherapistName,
+            durationMins: selectedBookingSummary.totalDuration || 60,
+            appointments: allNormalizedAppointments,
+            walkinEntries,
+            treatments: activeTreatments,
+            nowMs,
+          }).status === 'available'
+      );
+      nextTimeSlot = firstOpen ?? '';
+    }
+
     setFormData((prev) => ({
       ...prev,
       dateKey: targetDate,
-      timeSlot: opts?.timeSlot ?? prev.timeSlot,
-      therapistId: chosenTherapist ? chosenTherapist.id : (opts?.therapistId ?? prev.therapistId),
-      therapistName: chosenTherapist ? chosenTherapist.nama : prev.therapistName
+      timeSlot: nextTimeSlot,
+      therapistId: targetTherapistId,
+      therapistName: targetTherapistName
     }));
     setIsDrawerOpen(true);
   };
 
   // Clean treatments without mock fallbacks
   const activeTreatments = useMemo(() => {
-    return treatments || [];
+    return (treatments || []).filter((t) => t.is_active !== false);
   }, [treatments]);
+
+  const treatmentMap = useMemo(
+    () => new Map((treatments || []).map((t) => [t.id, t])),
+    [treatments]
+  );
+
+  const selectedBookingSummary = useMemo(
+    () => summarizeSelectedServices(formData.treatmentIds, treatmentMap),
+    [formData.treatmentIds, treatmentMap]
+  );
 
   // Specialty lookup — derived from treatment categories per therapist
   const getTherapistDisplayName = (t: Therapist) => `${t.nama}`;
@@ -271,16 +327,20 @@ export default function AppointmentsView({
       const hourIndex = hours.indexOf(app.startTime);
       const calculatedTop = hourIndex !== -1 ? hourIndex * SLOT_HEIGHT_PX + 6 : index * 88 + 6;
       
-      let durationInMins = 60;
-      if (app.startTime && app.endTime) {
+      const selectedIds = resolveServiceIds(app.service_id, app.service_ids);
+      const servicesSummary = summarizeSelectedServices(selectedIds, treatmentMap);
+      let durationInMins = servicesSummary.totalDuration || 0;
+      if (durationInMins <= 0 && app.startTime && app.endTime) {
         const [sh, sm] = app.startTime.split(':').map(Number);
         const [eh, em] = app.endTime.split(':').map(Number);
-        durationInMins = (eh * 60 + em) - (sh * 60 + sm);
-        if (durationInMins <= 0) durationInMins = 60;
+        const diff = (eh * 60 + em) - (sh * 60 + sm);
+        if (diff > 0) durationInMins = diff;
       }
+      if (durationInMins <= 0) durationInMins = 60;
 
-      const treatment = treatments.find(t => t.id === app.service_id);
-      const category = treatment?.kategori || '';
+      const primaryTreatment = treatmentMap.get(selectedIds[0] || app.service_id);
+      const category = primaryTreatment?.kategori || '';
+      const displayLabel = servicesSummary.services.length > 0 ? servicesSummary.label : app.label;
       const proportionalHeight = Math.round((durationInMins / 60) * SLOT_HEIGHT_PX) - 12;
 
       return {
@@ -289,9 +349,10 @@ export default function AppointmentsView({
         customerName: app.patientName,
         therapistId: app.therapist_id,
         therapistName: app.therapistName,
-        treatmentName: app.label,
+        treatmentName: displayLabel,
         timeSlot: app.startTime,
         status: app.status || 'Scheduled',
+        isPaid: Boolean(app.is_paid),
         duration: durationInMins,
         top: calculatedTop,
         height: Math.max(82, proportionalHeight),
@@ -313,68 +374,69 @@ export default function AppointmentsView({
 
   const isBookingDatePast = !formData.dateKey || formData.dateKey < todayDateKey;
 
-  const conflictDetection = useMemo(() => {
-    const selectedSlot = formData.timeSlot;
-    const selectedTherapist = formData.therapistId;
+  const selectedTherapistNameForForm = useMemo(
+    () =>
+      activeTherapists.find((t) => t.id === formData.therapistId)?.nama ??
+      formData.therapistName ??
+      formData.therapistId,
+    [activeTherapists, formData.therapistId, formData.therapistName]
+  );
 
-    if (!selectedSlot || !selectedTherapist || !formData.dateKey) {
+  const slotEvaluations = useMemo<BookingSlotEvaluation[]>(
+    () =>
+      hours.map((hour) =>
+        evaluateBookingSlot({
+          timeSlot: hour,
+          dateKey: formData.dateKey,
+          therapistId: formData.therapistId,
+          therapistName: selectedTherapistNameForForm,
+          durationMins: selectedBookingSummary.totalDuration || 60,
+          appointments: allNormalizedAppointments,
+          walkinEntries,
+          treatments: activeTreatments,
+          nowMs,
+        })
+      ),
+    [
+      formData.dateKey,
+      formData.therapistId,
+      selectedTherapistNameForForm,
+      selectedBookingSummary.totalDuration,
+      allNormalizedAppointments,
+      walkinEntries,
+      activeTreatments,
+      nowMs,
+    ]
+  );
+
+  const slotEvaluationMap = useMemo(
+    () => new Map(slotEvaluations.map((s) => [s.timeSlot, s])),
+    [slotEvaluations]
+  );
+
+  const conflictDetection = useMemo(() => {
+    if (!formData.timeSlot || !formData.dateKey) {
       return { isConflict: false, reason: '' };
     }
-
-    const timeToMins = (t: string) => {
-      const [h, m] = t.split(':').map(Number);
-      return h * 60 + m;
-    };
-
-    const targetStart = timeToMins(selectedSlot);
-    const selectedTreatment = activeTreatments.find(t => t.id === formData.treatmentId) as (Treatment & { duration?: number }) | undefined;
-    const duration = selectedTreatment?.duration || 60;
-    const targetEnd = targetStart + duration;
-
-    // Bandingkan hanya dengan jadwal pada tanggal & kapster yang sama (abaikan Cancelled)
-    for (const app of allNormalizedAppointments) {
-      if (app.status === 'Cancelled') continue;
-      if (app.dateKey === formData.dateKey && app.therapistId === selectedTherapist) {
-        const appStart = timeToMins(app.timeSlot);
-        const appEnd = appStart + app.duration;
-
-        if (targetStart < appEnd && targetEnd > appStart) {
-          const tName = activeTherapists.find(t => t.id === selectedTherapist)?.nama ?? selectedTherapist;
-          return { 
-            isConflict: true, 
-            reason: `Kapster ${tName} sudah memiliki agenda "${app.treatmentName}" untuk ${app.customerName} pada jam ${app.timeSlot} (${app.duration} menit).` 
-          };
-        }
-      }
+    const evaluated = slotEvaluationMap.get(formData.timeSlot);
+    if (evaluated && evaluated.status !== 'available') {
+      return { isConflict: true, reason: evaluated.reason };
     }
-
-    // Cek bentrok dengan tamu walk-in yang sedang aktif di kursi kapster hari ini
-    const walkinConflict = findActiveWalkinConflict({
-      walkinEntries,
-      treatments: activeTreatments,
-      therapistId: selectedTherapist,
-      dateKey: formData.dateKey,
-      targetStartMins: targetStart,
-      targetEndMins: targetEnd,
-    });
-    if (walkinConflict) {
-      const tName = activeTherapists.find(t => t.id === selectedTherapist)?.nama ?? selectedTherapist;
-      const estText = walkinConflict.estimatedEndLabel
-        ? ` (est. selesai ${walkinConflict.estimatedEndLabel})`
-        : ' (layanan belum dipilih)';
-      return {
-        isConflict: true,
-        reason: `Kapster ${tName} sedang melayani walk-in ${formatQueueCode(walkinConflict.entry.queue_number)} (${walkinConflict.entry.customer_name})${estText}.`
-      };
-    }
-
     return { isConflict: false, reason: '' };
-  }, [formData, allNormalizedAppointments, walkinEntries, activeTherapists, activeTreatments]);
+  }, [formData.timeSlot, formData.dateKey, slotEvaluationMap]);
+
+  const nowWibMins = useMemo(() => {
+    const str = formatWibTime(new Date(nowMs).toISOString());
+    if (!str) return 0;
+    const [h, m] = str.split(':').map(Number);
+    return h * 60 + m;
+  }, [nowMs]);
 
   const handleBookingSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (isBookingDatePast || conflictDetection.isConflict) return;
     if (!formData.customerName && !formData.customerId) return;
+    if (!formData.timeSlot || formData.treatmentIds.length === 0) return;
 
     let clientName = formData.customerName;
     if (formData.customerId) {
@@ -382,10 +444,11 @@ export default function AppointmentsView({
       if (found) clientName = found.name;
     }
 
-    const selectedTreatment = activeTreatments.find(t => t.id === formData.treatmentId) as (Treatment & { duration?: number }) | undefined;
-    const treatmentName = selectedTreatment ? selectedTreatment.nama_layanan : 'Signature Treatment';
-    const duration = selectedTreatment?.duration || 60;
-    const serviceId = selectedTreatment?.id || '00000000-0000-0000-0000-000000000000';
+    const treatmentName = selectedBookingSummary.services.length > 0
+      ? selectedBookingSummary.label
+      : 'Layanan Barber';
+    const duration = selectedBookingSummary.totalDuration || 60;
+    const serviceId = formData.treatmentIds[0];
     const customerId = formData.customerId || '00000000-0000-0000-0000-000000000000';
 
     const [h, m] = formData.timeSlot.split(':').map(Number);
@@ -400,11 +463,13 @@ export default function AppointmentsView({
       therapist_id: formData.therapistId,
       therapistName: formData.therapistName,
       service_id: serviceId,
+      service_ids: [...formData.treatmentIds],
       patientName: clientName || 'Walk-In Guest',
       startTime: formData.timeSlot,
       endTime: endStr,
       label: treatmentName,
       status: 'Scheduled',
+      is_paid: false,
       notes: formData.notes,
       appointment_ts: `${formData.dateKey}T${formData.timeSlot}:00+07:00`
     };
@@ -422,7 +487,7 @@ export default function AppointmentsView({
       therapistName: defaultTherapist?.nama ?? '',
       dateKey: selectedDateKey >= todayDateKey ? selectedDateKey : todayDateKey,
       timeSlot: '13:00',
-      treatmentId: '',
+      treatmentIds: [],
       notes: ''
     });
   };
@@ -600,7 +665,7 @@ export default function AppointmentsView({
                     {dayApps.length > 0 ? (
                       dayApps.map((app) => {
                         const catStyle = getPastelColor(app.category);
-                        const statusBadge = getAppointmentStatusBadge(app.status);
+                        const statusBadge = getAppointmentStatusBadge(app.status, app.isPaid);
                         return (
                           <div
                             key={app.id}
@@ -696,53 +761,59 @@ export default function AppointmentsView({
                 <div key={hour} className="flex gap-4 items-start py-2.5 border-b border-border last:border-0">
                   <span className="w-12 text-xs font-mono font-bold text-ink pt-1">{hour}</span>
                   <div className="flex-1 space-y-2">
-                    {matchedApps.length > 0 ? (
-                      matchedApps.map(app => {
-                        const catStyle = getPastelColor(app.category);
-                        const statusBadge = getAppointmentStatusBadge(app.status);
-                        return (
-                          <div 
-                            key={app.id}
-                            onClick={() => setSelectedAppIdForAction(app.id)}
-                            className={`p-3.5 rounded-xl border-l-[3px] border ${catStyle.border} ${catStyle.borderLeft} ${catStyle.bg} cursor-pointer hover:shadow-sm ${statusBadge?.isCancelled ? 'opacity-60' : ''}`}
-                          >
-                            <div className="flex justify-between items-center gap-2">
-                              <span className={`text-xs font-bold text-ink ${statusBadge?.isCancelled ? 'line-through' : ''}`}>{app.treatmentName}</span>
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                {statusBadge && (
-                                  <span className={`text-[8px] font-bold uppercase px-1.5 py-0.5 rounded border ${statusBadge.badgeClass}`}>
-                                    {statusBadge.label}
-                                  </span>
-                                )}
-                                <span className="text-[9px] font-bold text-ink-muted font-mono uppercase">{app.therapistName}</span>
-                              </div>
+                    {matchedApps.map(app => {
+                      const catStyle = getPastelColor(app.category);
+                      const statusBadge = getAppointmentStatusBadge(app.status, app.isPaid);
+                      return (
+                        <div 
+                          key={app.id}
+                          onClick={() => setSelectedAppIdForAction(app.id)}
+                          className={`p-3.5 rounded-xl border-l-[3px] border ${catStyle.border} ${catStyle.borderLeft} ${catStyle.bg} cursor-pointer hover:shadow-sm ${statusBadge?.isCancelled ? 'opacity-60' : ''}`}
+                        >
+                          <div className="flex justify-between items-center gap-2">
+                            <span className={`text-xs font-bold text-ink ${statusBadge?.isCancelled ? 'line-through' : ''}`}>{app.treatmentName}</span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {statusBadge && (
+                                <span className={`text-[8px] font-bold uppercase px-1.5 py-0.5 rounded border ${statusBadge.badgeClass}`}>
+                                  {statusBadge.label}
+                                </span>
+                              )}
+                              <span className="text-[9px] font-bold text-ink-muted font-mono uppercase">{app.therapistName}</span>
                             </div>
-                            <p className="text-[11px] font-bold text-ink-muted mt-1 flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#0089CB]"></span>
-                              {app.customerName}
-                            </p>
                           </div>
-                        );
-                      })
-                    ) : isSelectedDayPast ? (
-                      <div className="w-full min-h-[48px] py-2.5 border border-dashed border-border/60 rounded-xl flex items-center justify-center text-xs font-medium text-ink-muted opacity-60">
-                        Tanggal sudah lewat
-                      </div>
-                    ) : (
-                      <button 
-                        type="button"
-                        onClick={() =>
-                          openBookingDrawer({
-                            dateKey: selectedDateKey,
-                            timeSlot: hour,
-                            therapistId: selectedTherapistId !== 'ALL' ? selectedTherapistId : (activeTherapists[0]?.id || '')
-                          })
-                        }
-                        className="w-full min-h-[48px] py-2.5 border border-dashed border-border hover:border-[#0089CB] rounded-xl flex items-center justify-center text-xs font-semibold text-ink-muted hover:text-brand-text transition-all cursor-pointer"
-                      >
-                        + Tambah Slot {hour}
-                      </button>
-                    )}
+                          <p className="text-[11px] font-bold text-ink-muted mt-1 flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#0089CB]"></span>
+                            {app.customerName}
+                          </p>
+                        </div>
+                      );
+                    })}
+                    {!matchedApps.some((app) => app.status !== 'Cancelled') && (() => {
+                      const [hh, mm] = hour.split(':').map(Number);
+                      const isHourPast = isSelectedDayPast || (selectedDateKey === todayDateKey && hh * 60 + mm < nowWibMins);
+                      if (isHourPast) {
+                        return matchedApps.length === 0 ? (
+                          <div className="w-full min-h-[48px] py-2.5 border border-dashed border-border/60 rounded-xl flex items-center justify-center text-xs font-medium text-ink-muted opacity-60">
+                            {isSelectedDayPast ? 'Tanggal sudah lewat' : `Jam ${hour} sudah lewat`}
+                          </div>
+                        ) : null;
+                      }
+                      return (
+                        <button 
+                          type="button"
+                          onClick={() =>
+                            openBookingDrawer({
+                              dateKey: selectedDateKey,
+                              timeSlot: hour,
+                              therapistId: selectedTherapistId !== 'ALL' ? selectedTherapistId : (activeTherapists[0]?.id || '')
+                            })
+                          }
+                          className="w-full min-h-[48px] py-2.5 border border-dashed border-border hover:border-[#0089CB] rounded-xl flex items-center justify-center text-xs font-semibold text-ink-muted hover:text-brand-text transition-all cursor-pointer"
+                        >
+                          + Tambah Slot {hour}
+                        </button>
+                      );
+                    })()}
                   </div>
                 </div>
               );
@@ -795,14 +866,19 @@ export default function AppointmentsView({
 
             {activeTherapists.map((therapist, laneIndex) => {
               const isLastLane = laneIndex === activeTherapists.length - 1;
+              const laneApps = dynamicAppointments.filter(app => app.therapistId === therapist.id);
+              const activeSlots = new Set(
+                laneApps.filter(app => app.status !== 'Cancelled').map(app => app.timeSlot)
+              );
+              const visibleLaneApps = laneApps
+                .filter(app => app.status !== 'Cancelled' || !activeSlots.has(app.timeSlot))
+                .sort((a, b) => (a.status === 'Cancelled' ? 0 : 1) - (b.status === 'Cancelled' ? 0 : 1));
 
               return (
                 <div key={therapist.id} className={`relative z-10 ${isLastLane ? '' : 'border-r border-border/30'} p-2 min-h-full`}>
-                  {dynamicAppointments
-                    .filter(app => app.therapistId === therapist.id)
-                    .map(app => {
+                  {visibleLaneApps.map(app => {
                       const catStyle = getPastelColor(app.category);
-                      const statusBadge = getAppointmentStatusBadge(app.status);
+                      const statusBadge = getAppointmentStatusBadge(app.status, app.isPaid);
                       return (
                         <div 
                           key={app.id}
@@ -819,8 +895,8 @@ export default function AppointmentsView({
                               ? 'bg-danger-soft border-2 border-rose-500 z-30 ring-4 ring-rose-500/20' 
                               : app.isDashed
                               ? 'bg-background/80 border border-dashed border-[#0089CB] opacity-75'
-                              : `${catStyle.bg} border ${catStyle.border} border-l-[3px] ${catStyle.borderLeft}`
-                          } ${statusBadge?.isCancelled ? 'opacity-60' : ''}`}
+                              : `${catStyle.bg} border ${catStyle.border} border-l-[3px] ${catStyle.borderLeft} ${statusBadge?.isCancelled ? 'z-0 opacity-60' : 'z-20'}`
+                          }`}
                         >
                           {app.isConflict && activeTooltip === app.id && (
                             <div className="absolute -top-[64px] left-1/2 -translate-x-1/2 w-[250px] bg-rose-600 text-white rounded-xl shadow-premium-lg p-3 flex items-start gap-2 z-50 animate-pulse pointer-events-none text-left">
@@ -979,40 +1055,104 @@ export default function AppointmentsView({
                   </div>
                 </div>
 
-                {/* Treatment / Service Picker */}
-                <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-ink tracking-wider">Pilih Jenis Layanan *</label>
-                  <select
-                    value={formData.treatmentId}
-                    required
-                    onChange={(e) => setFormData(p => ({ ...p, treatmentId: e.target.value }))}
-                    className="w-full px-4 py-3 bg-surface-dim border border-border rounded-xl text-xs text-ink focus:outline-none focus:ring-2 focus:ring-[#0089CB]/20 focus:border-[#0089CB] shadow-premium-sm transition-all"
-                  >
-                    <option value="">-- Pilih Layanan --</option>
-                    {activeTreatments.map(t => (
-                      <option key={t.id} value={t.id}>{t.nama_layanan} (Rp {t.harga_jual.toLocaleString('id-ID')} - {t.duration} menit)</option>
-                    ))}
-                  </select>
+                {/* Treatment / Service Multi-Picker */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-[10px] font-bold uppercase text-ink tracking-wider">
+                      Pilih Layanan (Bisa Lebih dari 1) *
+                    </label>
+                    {formData.treatmentIds.length > 0 && (
+                      <span className="text-[10px] font-mono font-bold text-ink-accent bg-brand-soft border border-border-brand-soft px-2 py-0.5 rounded-md">
+                        {formData.treatmentIds.length} dipilih · {selectedBookingSummary.totalDuration || 60} mnt · Rp {selectedBookingSummary.totalPrice.toLocaleString('id-ID')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="max-h-[190px] overflow-y-auto space-y-1.5 pr-1">
+                    {activeTreatments.map((t) => {
+                      const isSelected = formData.treatmentIds.includes(t.id);
+                      return (
+                        <button
+                          type="button"
+                          key={t.id}
+                          onClick={() => toggleBookingTreatment(t.id)}
+                          className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between gap-2 cursor-pointer transition-all ${
+                            isSelected
+                              ? 'border-[#0089CB] bg-brand-soft text-ink-accent font-bold'
+                              : 'border-border bg-surface-dim text-ink hover:bg-surface-hover font-semibold'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 text-[10px] font-bold ${
+                                isSelected
+                                  ? 'bg-[#0089CB] border-[#0089CB] text-white'
+                                  : 'border-border bg-surface'
+                              }`}
+                            >
+                              {isSelected ? '✓' : ''}
+                            </span>
+                            <span className="text-xs truncate">{t.nama_layanan}</span>
+                          </div>
+                          <span className="text-[10px] font-mono text-ink-muted shrink-0">
+                            Rp {t.harga_jual.toLocaleString('id-ID')} · {t.duration || 60}m
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 {/* Time Slot Picker */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-ink tracking-wider">Jam Layanan (Mulai) *</label>
-                  <div className="grid grid-cols-4 gap-2 max-h-[140px] overflow-y-auto pr-1">
-                    {hours.map(h => (
-                      <button
-                        type="button"
-                        key={h}
-                        onClick={() => setFormData(p => ({ ...p, timeSlot: h }))}
-                        className={`py-2.5 text-xs font-bold border rounded-xl cursor-pointer transition-all flex items-center justify-center ${
-                          formData.timeSlot === h 
-                            ? 'bg-[#0089CB] border-[#0089CB] text-white shadow-premium-sm' 
-                            : 'bg-surface border-border text-ink hover:bg-surface-dim/20 font-semibold'
-                        }`}
-                      >
-                        {h}
-                      </button>
-                    ))}
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-[10px] font-bold uppercase text-ink tracking-wider">Jam Layanan (Mulai) *</label>
+                    <span className="text-[10px] text-ink-muted font-medium">
+                      Slot lewat / terisi otomatis dikunci
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-[170px] overflow-y-auto pr-1">
+                    {slotEvaluations.map((slot) => {
+                      const isUnavailable = slot.status !== 'available';
+                      const isSelected = formData.timeSlot === slot.timeSlot;
+                      const statusTag =
+                        slot.status === 'past'
+                          ? 'Lewat'
+                          : slot.status === 'booked'
+                            ? 'Terisi'
+                            : slot.status === 'walkin'
+                              ? 'Walk-in'
+                              : null;
+
+                      return (
+                        <button
+                          type="button"
+                          key={slot.timeSlot}
+                          disabled={isUnavailable}
+                          title={slot.reason || `Pilih jam ${slot.timeSlot}`}
+                          onClick={() => setFormData(p => ({ ...p, timeSlot: slot.timeSlot }))}
+                          className={`min-h-[48px] py-2 px-2 text-xs font-bold border rounded-xl transition-all flex flex-col items-center justify-center leading-tight ${
+                            isUnavailable
+                              ? 'bg-surface-dim/70 border-border text-ink-muted opacity-55 cursor-not-allowed'
+                              : isSelected
+                                ? 'bg-[#0089CB] border-[#0089CB] text-white shadow-premium-sm cursor-pointer'
+                                : 'bg-surface border-border text-ink hover:bg-surface-dim/20 font-semibold cursor-pointer'
+                          }`}
+                        >
+                          <span className={isUnavailable ? 'line-through font-mono' : 'font-mono'}>
+                            {slot.timeSlot}
+                          </span>
+                          {statusTag && (
+                            <span className={`text-[9px] font-bold uppercase mt-0.5 ${
+                              slot.status === 'booked' || slot.status === 'walkin'
+                                ? 'text-danger-ink'
+                                : 'text-ink-muted'
+                            }`}>
+                              {statusTag}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -1041,14 +1181,14 @@ export default function AppointmentsView({
                 </button>
                 <button 
                   type="submit"
-                  disabled={isBookingDatePast || conflictDetection.isConflict || (!formData.customerName && !formData.customerId) || !formData.treatmentId || !formData.therapistId}
+                  disabled={isBookingDatePast || conflictDetection.isConflict || !formData.timeSlot || (!formData.customerName && !formData.customerId) || formData.treatmentIds.length === 0 || !formData.therapistId}
                   className={`px-5 min-h-[48px] rounded-xl font-bold uppercase tracking-wider text-xs text-white transition-all cursor-pointer ${
-                    isBookingDatePast || conflictDetection.isConflict || (!formData.customerName && !formData.customerId) || !formData.treatmentId || !formData.therapistId
+                    isBookingDatePast || conflictDetection.isConflict || !formData.timeSlot || (!formData.customerName && !formData.customerId) || formData.treatmentIds.length === 0 || !formData.therapistId
                       ? 'bg-surface-hover text-ink-muted border border-border cursor-not-allowed opacity-60 shadow-none' 
                       : 'bg-[#0089CB] hover:bg-[#0C3B54] shadow-premium-sm hover:shadow-premium-md'
                   }`}
                 >
-                  Simpan Booking
+                  Simpan &amp; Bayar di POS
                 </button>
               </div>
             </form>
@@ -1106,10 +1246,19 @@ export default function AppointmentsView({
                   <span className={`text-[9px] font-bold px-2 py-0.5 rounded-md uppercase border ${
                     currentStatus === 'Done' ? 'bg-success-soft text-success-ink border-success-border' :
                     currentStatus === 'Cancelled' ? 'bg-danger-soft text-danger-ink border-danger-border' :
-                    currentStatus === 'In Progress' ? 'bg-warning-soft text-warning-ink border-warning-border' :
                     'bg-brand-soft text-ink-accent border-border-brand-soft'
                   }`}>
-                    {currentStatus}
+                    {currentStatus === 'Done' ? 'Selesai' : currentStatus === 'Cancelled' ? 'Batal' : 'Terjadwal'}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center border-b border-border/50 pb-2.5">
+                  <span className="font-bold text-ink-muted text-[9px] uppercase tracking-wider">Pembayaran</span>
+                  <span className={`text-[9px] font-bold px-2 py-0.5 rounded-md uppercase border ${
+                    rawApp?.is_paid
+                      ? 'bg-success-soft text-success-ink border-success-border'
+                      : 'bg-warning-soft text-warning-ink border-warning-border'
+                  }`}>
+                    {rawApp?.is_paid ? 'Lunas (Bayar di Depan)' : 'Belum Bayar'}
                   </span>
                 </div>
                 {rawApp?.notes && (
@@ -1123,34 +1272,54 @@ export default function AppointmentsView({
               {/* Actions Footer */}
               <div className="pt-3 border-t border-border/60 flex flex-col gap-2">
                 {currentStatus !== 'Done' && currentStatus !== 'Cancelled' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (onSettleAppointment && rawApp) {
-                        onSettleAppointment(rawApp);
-                      }
-                      setSelectedAppIdForAction(null);
-                    }}
-                    className="w-full bg-[#0089CB] text-white hover:bg-[#0C3B54] hover:shadow-premium-sm transition-all font-bold min-h-[48px] rounded-xl text-center cursor-pointer text-xs flex items-center justify-center gap-1.5"
-                  >
-                    <CheckCircle className="w-4 h-4" />
-                    Selesaikan &amp; Bayar di POS
-                  </button>
-                )}
-
-                {currentStatus !== 'Cancelled' && currentStatus !== 'Done' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (onCancelAppointment && rawApp) {
-                        onCancelAppointment(rawApp.id);
-                      }
-                      setSelectedAppIdForAction(null);
-                    }}
-                    className="w-full bg-surface hover:bg-danger-soft text-danger-ink border border-danger-border transition-colors font-bold min-h-[48px] rounded-xl text-center cursor-pointer text-xs"
-                  >
-                    Batalkan Reservasi
-                  </button>
+                  rawApp?.is_paid ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onCompleteAppointment && rawApp) {
+                            onCompleteAppointment(rawApp);
+                          }
+                          setSelectedAppIdForAction(null);
+                        }}
+                        className="w-full bg-emerald-600 text-white hover:bg-emerald-700 hover:shadow-premium-sm transition-all font-bold min-h-[48px] rounded-xl text-center cursor-pointer text-xs flex items-center justify-center gap-1.5"
+                      >
+                        <CheckCircle className="w-4 h-4" />
+                        Selesai Cukur
+                      </button>
+                      <p className="text-[10px] text-ink-muted text-center px-2">
+                        Refund/batal melalui Void (PIN Owner).
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onSettleAppointment && rawApp) {
+                            onSettleAppointment(rawApp);
+                          }
+                          setSelectedAppIdForAction(null);
+                        }}
+                        className="w-full bg-[#0089CB] text-white hover:bg-[#0C3B54] hover:shadow-premium-sm transition-all font-bold min-h-[48px] rounded-xl text-center cursor-pointer text-xs flex items-center justify-center gap-1.5"
+                      >
+                        <CreditCard className="w-4 h-4" />
+                        Bayar Booking di POS
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onCancelAppointment && rawApp) {
+                            onCancelAppointment(rawApp.id);
+                          }
+                          setSelectedAppIdForAction(null);
+                        }}
+                        className="w-full bg-surface hover:bg-danger-soft text-danger-ink border border-danger-border transition-colors font-bold min-h-[48px] rounded-xl text-center cursor-pointer text-xs"
+                      >
+                        Batalkan Reservasi
+                      </button>
+                    </>
+                  )
                 )}
 
                 <button

@@ -38,7 +38,7 @@ export default function Sidebar({
     ...(userRole === 'Owner/Manager' ? [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }] : []),
     ...(userRole !== 'Terapis' ? [{ id: 'pos', label: 'Terminal POS', icon: ShoppingBag }] : []),
     ...(userRole !== 'Terapis' ? [{ id: 'history', label: 'Riwayat Hari Ini', icon: Receipt }] : []),
-    { id: 'walkin', label: 'Antrean Walk-in', icon: Armchair },
+    { id: 'walkin', label: 'Papan Kursi & Antrean', icon: Armchair },
     { id: 'customers', label: 'Basis Data Pelanggan', icon: Users },
     { id: 'catalog', label: 'Katalog Layanan', icon: Bookmark },
     { id: 'appointments', label: 'Matriks Janji Temu', icon: Calendar },

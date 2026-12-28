@@ -14,7 +14,8 @@ import {
   buildTherapistPayload,
   buildTherapistUpdatePayload,
   buildWalkinPayload,
-  buildWalkinUpdatePayload
+  buildWalkinUpdatePayload,
+  buildAppointmentUpdatePayload
 } from './transactionPayload';
 
 function buildSyncResponse(ok, status, body) {
@@ -270,8 +271,8 @@ export function batchCoalesceMutations(mutations) {
     // 2. Appointments & Walk-in creations before updates & transactions
     if (a.type === 'CREATE_APPOINTMENT' && (b.type === 'CREATE_TRANSACTION' || b.type === 'UPDATE_APPOINTMENT')) return -1;
     if (b.type === 'CREATE_APPOINTMENT' && (a.type === 'CREATE_TRANSACTION' || a.type === 'UPDATE_APPOINTMENT')) return 1;
-    if (a.type === 'CREATE_WALKIN' && b.type === 'UPDATE_WALKIN') return -1;
-    if (b.type === 'CREATE_WALKIN' && a.type === 'UPDATE_WALKIN') return 1;
+    if (a.type === 'CREATE_WALKIN' && (b.type === 'CREATE_TRANSACTION' || b.type === 'UPDATE_WALKIN')) return -1;
+    if (b.type === 'CREATE_WALKIN' && (a.type === 'CREATE_TRANSACTION' || a.type === 'UPDATE_WALKIN')) return 1;
 
     // 3. Transactions before Close Shift
     if (a.type !== 'CLOSE_CASH_SHIFT' && b.type === 'CLOSE_CASH_SHIFT') return -1;
@@ -492,6 +493,7 @@ async function doFlushMutationQueue() {
       (mut.payload?.customer_id && quarantinedEntityIds.has(mut.payload.customer_id)) ||
       (mut.payload?.shift_id && quarantinedEntityIds.has(mut.payload.shift_id)) ||
       (mut.payload?.appointment_id && quarantinedEntityIds.has(mut.payload.appointment_id)) ||
+      (mut.payload?.walkin_id && quarantinedEntityIds.has(mut.payload.walkin_id)) ||
       (mut.type === 'CLOSE_CASH_SHIFT' && quarantinedEntityIds.has(mut.payload.id)) ||
       (mut.type === 'CREATE_TRANSACTION' && mut.payload?.id && Array.isArray(mut.payload.cart) && 
         mut.payload.cart.some(item => quarantinedEntityIds.has(item.service_id)));
@@ -643,15 +645,21 @@ async function doFlushMutationQueue() {
           text: async () => JSON.stringify(error || data)
         };
       } else if (mut.type === 'CREATE_APPOINTMENT') {
+        const primaryServiceId = (mut.payload.service_id && mut.payload.service_id !== '00000000-0000-0000-0000-000000000000')
+          ? mut.payload.service_id
+          : '11111111-1111-1111-1111-111111111111';
+        const serviceIds = Array.isArray(mut.payload.service_ids) && mut.payload.service_ids.length > 0
+          ? mut.payload.service_ids
+          : [primaryServiceId];
         const payload = {
           id: mut.payload.id,
           customer_id: mut.payload.customer_id || '00000000-0000-0000-0000-000000000000',
           therapist_id: mut.payload.therapist_id,
-          service_id: (mut.payload.service_id && mut.payload.service_id !== '00000000-0000-0000-0000-000000000000') 
-            ? mut.payload.service_id 
-            : '11111111-1111-1111-1111-111111111111',
+          service_id: primaryServiceId,
+          service_ids: serviceIds,
           appointment_ts: mut.payload.appointment_ts || mut.payload.date || new Date().toISOString(),
-          status: mut.payload.status || 'Scheduled'
+          status: mut.payload.status || 'Scheduled',
+          is_paid: Boolean(mut.payload.is_paid ?? false)
         };
         console.log('APPOINTMENT_PAYLOAD (CREATE)', payload);
 
@@ -676,9 +684,7 @@ async function doFlushMutationQueue() {
           text: async () => JSON.stringify(error || data)
         };
       } else if (mut.type === 'UPDATE_APPOINTMENT') {
-        const payload = {
-          status: mut.payload.status
-        };
+        const payload = buildAppointmentUpdatePayload(mut.payload);
 
         const query = supabase
           .from('appointments')

@@ -99,8 +99,10 @@ CREATE TABLE appointments (
     customer_id  UUID NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
     therapist_id UUID NOT NULL REFERENCES therapists(id) ON DELETE RESTRICT,
     service_id   UUID NOT NULL REFERENCES services(id) ON DELETE RESTRICT,
+    service_ids  UUID[] NOT NULL DEFAULT '{}'::uuid[],
     appointment_ts TIMESTAMPTZ NOT NULL,
     status VARCHAR(30) NOT NULL DEFAULT 'Scheduled' CONSTRAINT chk_appointment_status CHECK (status IN ('Scheduled', 'In Progress', 'Done', 'Cancelled')),
+    is_paid BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -115,6 +117,7 @@ CREATE TABLE walkin_queue (
     customer_id UUID NULL REFERENCES customers(id) ON DELETE SET NULL,
     customer_name VARCHAR(150) NOT NULL,
     service_id UUID NULL REFERENCES services(id) ON DELETE SET NULL,
+    service_ids UUID[] NOT NULL DEFAULT '{}'::uuid[],
     preferred_therapist_id UUID NULL REFERENCES therapists(id) ON DELETE SET NULL,
     assigned_therapist_id UUID NULL REFERENCES therapists(id) ON DELETE SET NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'Waiting' CONSTRAINT chk_walkin_status CHECK (status IN ('Waiting', 'In Chair', 'Done', 'Cancelled')),
@@ -150,6 +153,7 @@ CREATE TABLE transactions (
     id UUID PRIMARY KEY, -- Locally generated on client (UUIDv4) to guarantee zero offline clashes
     customer_id UUID NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
     appointment_id UUID NULL REFERENCES appointments(id) ON DELETE SET NULL,
+    walkin_id UUID NULL REFERENCES walkin_queue(id) ON DELETE SET NULL,
     processed_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     discount_id UUID NULL REFERENCES discounts(id) ON DELETE SET NULL,
     discount_amount NUMERIC(12,2) NOT NULL DEFAULT 0.00,

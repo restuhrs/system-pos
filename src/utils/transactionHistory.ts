@@ -4,6 +4,7 @@ import { getTodayJakartaDateKey } from './walkinQueue';
 import { loadActiveShift, saveActiveShift } from './storageEngine';
 
 export type HistoryPaymentMethod = 'Cash' | 'QRIS' | 'Bank Transfer';
+export type TransactionSource = 'Booking' | 'Walk-in';
 
 export interface TodayTransactionItem {
   service_id: string;
@@ -25,6 +26,9 @@ export interface TodayTransactionRecord {
   subtotal: number;
   customer_id: string | null;
   customer_name: string;
+  appointment_id: string | null;
+  walkin_id: string | null;
+  source: TransactionSource;
   shift_id: string | null;
   voided_at: string | null;
   void_reason: string | null;
@@ -43,6 +47,8 @@ export interface VoidTransactionResult {
   payment_method: HistoryPaymentMethod;
   total_amount: number;
   shift_id: string | null;
+  appointment_id: string | null;
+  walkin_id: string | null;
   voided_at: string;
   void_reason: string;
 }
@@ -100,6 +106,9 @@ export function normalizeTodayTransactions(
       row.customer_name ||
       customer?.name ||
       'Walk-in Guest';
+    const appointmentId = row.appointment_id || null;
+    const walkinId = row.walkin_id || null;
+    const source: TransactionSource = appointmentId ? 'Booking' : 'Walk-in';
 
     return {
       id: row.id,
@@ -112,6 +121,9 @@ export function normalizeTodayTransactions(
       subtotal,
       customer_id: row.customer_id || null,
       customer_name: customerName,
+      appointment_id: appointmentId,
+      walkin_id: walkinId,
+      source,
       shift_id: row.shift_id || null,
       voided_at: row.voided_at || null,
       void_reason: row.void_reason || null,
@@ -125,17 +137,22 @@ export function filterTodayTransactions(
   filters: {
     statusFilter: 'ALL' | 'Done' | 'Voided';
     paymentFilter: 'ALL' | HistoryPaymentMethod;
+    sourceFilter?: 'ALL' | TransactionSource;
     query: string;
   }
 ): TodayTransactionRecord[] {
   const q = filters.query.trim().toLowerCase();
+  const sourceFilter = filters.sourceFilter ?? 'ALL';
   return records.filter((tx) => {
     if (filters.statusFilter !== 'ALL' && tx.status !== filters.statusFilter) return false;
     if (filters.paymentFilter !== 'ALL' && tx.payment_method !== filters.paymentFilter) return false;
+    if (sourceFilter !== 'ALL' && tx.source !== sourceFilter) return false;
     if (!q) return true;
     return (
       tx.receipt_number.toLowerCase().includes(q) ||
       tx.customer_name.toLowerCase().includes(q) ||
+      tx.source.toLowerCase().includes(q) ||
+      tx.payment_method.toLowerCase().includes(q) ||
       tx.items.some(
         (item) =>
           item.service_name.toLowerCase().includes(q) ||
@@ -218,6 +235,8 @@ export async function fetchTodayTransactionRowsFromSupabase(): Promise<any[]> {
       discount_amount,
       customer_id,
       customer_name,
+      appointment_id,
+      walkin_id,
       shift_id,
       voided_at,
       void_reason,
@@ -277,6 +296,8 @@ export async function voidTransactionWithOwnerPin(params: {
     payment_method: (data?.payment_method || 'Cash') as HistoryPaymentMethod,
     total_amount: Number(data?.total_amount) || 0,
     shift_id: data?.shift_id || null,
+    appointment_id: data?.appointment_id || null,
+    walkin_id: data?.walkin_id || null,
     voided_at: data?.voided_at || new Date().toISOString(),
     void_reason: data?.void_reason || cleanReason,
   };

@@ -1,9 +1,18 @@
-import { Appointment, Therapist, Treatment, WalkinQueueEntry } from '../types';
+import { Appointment, CartItem, Therapist, Treatment, WalkinQueueEntry } from '../types';
 
 export interface UpcomingChairAppointment {
   appointment: Appointment;
+  startMs: number;
   startsInMinutes: number;
   conflictsWithNextWalkin: boolean;
+}
+
+export type BookingSlotStatus = 'available' | 'past' | 'booked' | 'walkin';
+
+export interface BookingSlotEvaluation {
+  timeSlot: string;
+  status: BookingSlotStatus;
+  reason: string;
 }
 
 export interface BarberChairState {
@@ -92,6 +101,61 @@ export function formatQueueCode(queueNumber: number): string {
   return `#${String(safe).padStart(2, '0')}`;
 }
 
+export interface SelectedServicesSummary {
+  services: Treatment[];
+  label: string;
+  totalDuration: number | null;
+  totalPrice: number;
+}
+
+export function resolveServiceIds(
+  primaryId?: string | null,
+  serviceIds?: string[] | null
+): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  if (Array.isArray(serviceIds)) {
+    for (const id of serviceIds) {
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        result.push(id);
+      }
+    }
+  }
+  if (primaryId && !seen.has(primaryId)) {
+    result.unshift(primaryId);
+  }
+  return result;
+}
+
+export function summarizeSelectedServices(
+  serviceIds: string[],
+  treatmentMap: Map<string, Treatment>
+): SelectedServicesSummary {
+  const services: Treatment[] = [];
+  let totalDuration = 0;
+  let hasDuration = false;
+  let totalPrice = 0;
+
+  for (const id of serviceIds) {
+    const svc = treatmentMap.get(id);
+    if (!svc) continue;
+    services.push(svc);
+    totalPrice += Number(svc.harga_jual) || 0;
+    if (svc.duration && svc.duration > 0) {
+      totalDuration += svc.duration;
+      hasDuration = true;
+    }
+  }
+
+  return {
+    services,
+    label: services.length > 0 ? services.map((s) => s.nama_layanan).join(' + ') : 'Layanan belum dipilih',
+    totalDuration: services.length > 0 && hasDuration ? totalDuration : null,
+    totalPrice,
+  };
+}
+
 export function getNextQueueNumber(entries: WalkinQueueEntry[], queueDate: string): number {
   let maxNum = 0;
   for (const entry of entries) {
@@ -133,13 +197,16 @@ function resolveAppointmentWindow(
     return null;
   }
 
-  let durationMins = treatmentMap.get(app.service_id)?.duration || 60;
-  if (app.startTime && app.endTime) {
+  const selectedIds = resolveServiceIds(app.service_id, app.service_ids);
+  const summarized = summarizeSelectedServices(selectedIds, treatmentMap);
+  let durationMins = summarized.totalDuration || 0;
+  if (durationMins <= 0 && app.startTime && app.endTime) {
     const [sh, sm] = app.startTime.split(':').map(Number);
     const [eh, em] = app.endTime.split(':').map(Number);
     const diff = eh * 60 + em - (sh * 60 + sm);
     if (diff > 0) durationMins = diff;
   }
+  if (durationMins <= 0) durationMins = 60;
 
   return {
     dateKey,
@@ -210,25 +277,37 @@ export function selectChairStates(
         ? 'Booked'
         : 'Available';
 
+    const upcoming = upcomingBookingByBarber.get(therapist.id);
+    const fitsBeforeUpcoming = (entry: WalkinQueueEntry): boolean => {
+      if (!upcoming) return true;
+      const entryIds = resolveServiceIds(entry.service_id, entry.service_ids);
+      const entryDur = summarizeSelectedServices(entryIds, treatmentMap).totalDuration;
+      if (!entryDur) return true;
+      return nowMs + entryDur * 60000 <= upcoming.startMs;
+    };
+
     const nextWaitingEntry =
       status === 'Available'
-        ? (waitingList.find((w) => w.preferred_therapist_id === therapist.id) ??
+        ? (waitingList.find((w) => w.preferred_therapist_id === therapist.id && fitsBeforeUpcoming(w)) ??
+           waitingList.find((w) => !w.preferred_therapist_id && fitsBeforeUpcoming(w)) ??
+           waitingList.find((w) => w.preferred_therapist_id === therapist.id) ??
            waitingList.find((w) => !w.preferred_therapist_id) ??
            null)
         : null;
 
-    const upcoming = upcomingBookingByBarber.get(therapist.id);
     let nextAppointment: UpcomingChairAppointment | null = null;
     if (upcoming) {
       const startsInMinutes = Math.max(0, Math.ceil((upcoming.startMs - nowMs) / 60000));
-      const nextServiceDuration = nextWaitingEntry?.service_id
-        ? treatmentMap.get(nextWaitingEntry.service_id)?.duration
-        : undefined;
+      const nextIds = nextWaitingEntry
+        ? resolveServiceIds(nextWaitingEntry.service_id, nextWaitingEntry.service_ids)
+        : [];
+      const nextServiceDuration = summarizeSelectedServices(nextIds, treatmentMap).totalDuration;
       const conflictsWithNextWalkin = Boolean(
         nextServiceDuration && nowMs + nextServiceDuration * 60000 > upcoming.startMs
       );
       nextAppointment = {
         appointment: upcoming.appointment,
+        startMs: upcoming.startMs,
         startsInMinutes,
         conflictsWithNextWalkin,
       };
@@ -316,9 +395,9 @@ export function findActiveWalkinConflict(params: {
   const [sh, sm] = startTimeStr.split(':').map(Number);
   const walkinStartMins = sh * 60 + sm;
 
-  const serviceDuration = activeEntry.service_id
-    ? treatments.find((t) => t.id === activeEntry.service_id)?.duration
-    : undefined;
+  const treatmentMap = new Map(treatments.map((t) => [t.id, t]));
+  const activeServiceIds = resolveServiceIds(activeEntry.service_id, activeEntry.service_ids);
+  const serviceDuration = summarizeSelectedServices(activeServiceIds, treatmentMap).totalDuration;
 
   const nowTimeStr = formatWibTime(new Date(nowMs).toISOString()) || startTimeStr;
   const [nh, nm] = nowTimeStr.split(':').map(Number);
@@ -338,4 +417,267 @@ export function findActiveWalkinConflict(params: {
   }
 
   return null;
+}
+
+export function checkWalkinChairConflict(params: {
+  chair: BarberChairState;
+  entry: WalkinQueueEntry;
+  treatmentMap: Map<string, Treatment>;
+  nowMs?: number;
+}): string | null {
+  const { chair, entry, treatmentMap, nowMs = Date.now() } = params;
+  if (chair.status === 'Occupied' && chair.currentEntry) {
+    return `Kursi sedang melayani ${formatQueueCode(chair.currentEntry.queue_number)}.`;
+  }
+  if (chair.status === 'Booked' && chair.currentAppointment) {
+    return `Kursi terpakai Booking ${chair.currentAppointment.startTime}–${chair.currentAppointment.endTime}.`;
+  }
+  if (chair.nextAppointment) {
+    const entryIds = resolveServiceIds(entry.service_id, entry.service_ids);
+    const totalDuration = summarizeSelectedServices(entryIds, treatmentMap).totalDuration;
+    if (totalDuration && nowMs + totalDuration * 60000 > chair.nextAppointment.startMs) {
+      return `Durasi layanan (${totalDuration} mnt) bentrok dengan Booking ${chair.nextAppointment.appointment.startTime}.`;
+    }
+  }
+  return null;
+}
+
+export function evaluateBookingSlot(params: {
+  timeSlot: string;
+  dateKey: string;
+  therapistId: string;
+  therapistName?: string;
+  durationMins: number;
+  appointments: Array<{
+    dateKey: string;
+    therapistId: string;
+    timeSlot: string;
+    duration: number;
+    status: string;
+    treatmentName: string;
+    customerName: string;
+  }>;
+  walkinEntries: WalkinQueueEntry[];
+  treatments: Treatment[];
+  nowMs?: number;
+}): BookingSlotEvaluation {
+  const {
+    timeSlot,
+    dateKey,
+    therapistId,
+    therapistName,
+    durationMins,
+    appointments,
+    walkinEntries,
+    treatments,
+    nowMs = Date.now(),
+  } = params;
+
+  const todayKey = getTodayJakartaDateKey(new Date(nowMs));
+  const [sh, sm] = timeSlot.split(':').map(Number);
+  const targetStart = sh * 60 + sm;
+  const targetEnd = targetStart + Math.max(1, durationMins || 60);
+
+  if (!dateKey || dateKey < todayKey) {
+    return {
+      timeSlot,
+      status: 'past',
+      reason: 'Tanggal sudah lewat.',
+    };
+  }
+
+  if (dateKey === todayKey) {
+    const nowTimeStr = formatWibTime(new Date(nowMs).toISOString());
+    if (nowTimeStr) {
+      const [nh, nm] = nowTimeStr.split(':').map(Number);
+      if (targetStart < nh * 60 + nm) {
+        return {
+          timeSlot,
+          status: 'past',
+          reason: `Jam ${timeSlot} WIB sudah terlewati.`,
+        };
+      }
+    }
+  }
+
+  if (!therapistId) {
+    return { timeSlot, status: 'available', reason: '' };
+  }
+
+  const displayBarber = therapistName || therapistId;
+
+  for (const app of appointments) {
+    if (app.status === 'Cancelled') continue;
+    if (app.dateKey === dateKey && app.therapistId === therapistId) {
+      const [ah, am] = app.timeSlot.split(':').map(Number);
+      const appStart = ah * 60 + am;
+      const appEnd = appStart + app.duration;
+      if (targetStart < appEnd && targetEnd > appStart) {
+        return {
+          timeSlot,
+          status: 'booked',
+          reason: `Kapster ${displayBarber} sudah memiliki agenda "${app.treatmentName}" untuk ${app.customerName} pada jam ${app.timeSlot} (${app.duration} menit).`,
+        };
+      }
+    }
+  }
+
+  const walkinConflict = findActiveWalkinConflict({
+    walkinEntries,
+    treatments,
+    therapistId,
+    dateKey,
+    targetStartMins: targetStart,
+    targetEndMins: targetEnd,
+    nowMs,
+  });
+  if (walkinConflict) {
+    const estText = walkinConflict.estimatedEndLabel
+      ? ` (est. selesai ${walkinConflict.estimatedEndLabel})`
+      : ' (layanan belum dipilih)';
+    return {
+      timeSlot,
+      status: 'walkin',
+      reason: `Kapster ${displayBarber} sedang melayani walk-in ${formatQueueCode(walkinConflict.entry.queue_number)} (${walkinConflict.entry.customer_name})${estText}.`,
+    };
+  }
+
+  return { timeSlot, status: 'available', reason: '' };
+}
+
+export interface PosBarberScheduleNotice {
+  barberId: string;
+  severity: 'conflict' | 'warning';
+  message: string;
+}
+
+export interface PosCartScheduleEvaluation {
+  hasConflict: boolean;
+  notices: PosBarberScheduleNotice[];
+}
+
+export function getPosBarberOptionConflict(params: {
+  chair?: BarberChairState;
+  durationMins: number;
+  activeAppointmentId?: string;
+  activeWalkinId?: string;
+  nowMs?: number;
+}): string | null {
+  const { chair, durationMins, activeAppointmentId, activeWalkinId, nowMs = Date.now() } = params;
+  if (!chair) return null;
+
+  // Pembayaran booking bayar-di-depan sudah divalidasi slotnya di Janji Temu
+  if (activeAppointmentId) {
+    return null;
+  }
+
+  const isSettlingOwnWalkin =
+    chair.status === 'Occupied' && Boolean(activeWalkinId && chair.currentEntry?.id === activeWalkinId);
+  if (isSettlingOwnWalkin) {
+    return null;
+  }
+
+  if (chair.status === 'Occupied' && chair.currentEntry) {
+    return `Walk-in ${formatQueueCode(chair.currentEntry.queue_number)}`;
+  }
+  if (chair.status === 'Booked' && chair.currentAppointment) {
+    return `Booking ${chair.currentAppointment.startTime}–${chair.currentAppointment.endTime}`;
+  }
+  if (chair.nextAppointment && durationMins > 0) {
+    if (nowMs + durationMins * 60000 > chair.nextAppointment.startMs) {
+      return `Bentrok Booking ${chair.nextAppointment.appointment.startTime}`;
+    }
+  }
+  return null;
+}
+
+export function evaluatePosCartSchedule(params: {
+  cart: CartItem[];
+  chairStates: BarberChairState[];
+  treatmentMap?: Map<string, Treatment>;
+  activeAppointmentId?: string;
+  activeWalkinId?: string;
+  nowMs?: number;
+}): PosCartScheduleEvaluation {
+  const {
+    cart,
+    chairStates,
+    treatmentMap,
+    activeAppointmentId,
+    activeWalkinId,
+    nowMs = Date.now(),
+  } = params;
+
+  // Pembayaran booking bayar-di-depan tidak bentrok dengan kondisi kursi saat ini
+  if (activeAppointmentId) {
+    return { hasConflict: false, notices: [] };
+  }
+
+  const chairByBarber = new Map(chairStates.map((c) => [c.therapist.id, c]));
+  const durationByBarber = new Map<string, number>();
+
+  for (const item of cart) {
+    if (!item.therapist_id) continue;
+    const itemDur = Math.max(1, item.treatment.duration || 60) * Math.max(1, item.quantity || 1);
+    durationByBarber.set(item.therapist_id, (durationByBarber.get(item.therapist_id) || 0) + itemDur);
+  }
+
+  const notices: PosBarberScheduleNotice[] = [];
+  let hasConflict = false;
+
+  for (const [barberId, totalDur] of durationByBarber.entries()) {
+    const chair = chairByBarber.get(barberId);
+    if (!chair) continue;
+
+    const isSettlingOwnWalkin =
+      chair.status === 'Occupied' && Boolean(activeWalkinId && chair.currentEntry?.id === activeWalkinId);
+    if (isSettlingOwnWalkin) continue;
+
+    if (chair.status === 'Occupied' && chair.currentEntry) {
+      hasConflict = true;
+      const occSummary = treatmentMap
+        ? summarizeSelectedServices(
+            resolveServiceIds(chair.currentEntry.service_id, chair.currentEntry.service_ids),
+            treatmentMap
+          )
+        : null;
+      const estEnd = occSummary?.totalDuration
+        ? formatWibTime(
+            getEstimatedFinishIso(
+              chair.currentEntry.started_at || chair.currentEntry.created_at,
+              occSummary.totalDuration
+            )
+          )
+        : null;
+      notices.push({
+        barberId,
+        severity: 'conflict',
+        message: `${chair.therapist.nama} sedang melayani Walk-in ${formatQueueCode(chair.currentEntry.queue_number)}${estEnd ? ` (Est. ${estEnd})` : ''}.`,
+      });
+    } else if (chair.status === 'Booked' && chair.currentAppointment) {
+      hasConflict = true;
+      notices.push({
+        barberId,
+        severity: 'conflict',
+        message: `${chair.therapist.nama} sedang melayani Booking ${chair.currentAppointment.startTime}–${chair.currentAppointment.endTime}.`,
+      });
+    } else if (chair.nextAppointment) {
+      if (nowMs + totalDur * 60000 > chair.nextAppointment.startMs) {
+        hasConflict = true;
+        notices.push({
+          barberId,
+          severity: 'conflict',
+          message: `Durasi layanan (${totalDur} mnt) untuk ${chair.therapist.nama} bentrok dengan Booking ${chair.nextAppointment.appointment.startTime} (${chair.nextAppointment.startsInMinutes} mnt lagi).`,
+        });
+      } else if (chair.nextAppointment.startsInMinutes <= 45) {
+        notices.push({
+          barberId,
+          severity: 'warning',
+          message: `${chair.therapist.nama} ada Booking pukul ${chair.nextAppointment.appointment.startTime} (${chair.nextAppointment.startsInMinutes} mnt lagi).`,
+        });
+      }
+    }
+  }
+
+  return { hasConflict, notices };
 }

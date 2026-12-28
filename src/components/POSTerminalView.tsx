@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { RefreshCw, Banknote, AlertCircle, Sparkles } from 'lucide-react';
-import { Treatment, CartItem, Customer, Discount, CashShift, OfflineTransaction, Therapist } from '../types';
+import { RefreshCw, Banknote, AlertCircle } from 'lucide-react';
+import { Appointment, Treatment, CartItem, Customer, Discount, CashShift, OfflineTransaction, Therapist, WalkinQueueEntry } from '../types';
 import { safeAddToQueue, saveActiveShift, loadActiveShift, openSecureDB, updateQueuedTransactionCustomer } from '../utils/storageEngine';
 import { compressImage } from '../lib/imageCompressor';
 import { getFlag } from '../utils/featureFlags';
@@ -13,6 +13,15 @@ import {
 } from '../utils/posCalculations';
 import { buildTransactionHeader, buildTransactionItemRows } from '../utils/transactionPayload';
 import { voidTransactionWithOwnerPin } from '../utils/transactionHistory';
+import {
+  evaluatePosCartSchedule,
+  formatQueueCode,
+  formatWibTime,
+  getNextQueueNumber,
+  getTodayJakartaDateKey,
+  resolveServiceIds,
+  selectChairStates,
+} from '../utils/walkinQueue';
 
 // Import newly refactored subcomponents
 import ProductCatalog from './pos/ProductCatalog';
@@ -39,7 +48,9 @@ interface POSTerminalViewProps {
   onRefreshQueues: () => void;
   preFilledCart?: {
     customerId: string;
+    customerName?: string;
     treatmentId?: string;
+    treatmentIds?: string[];
     appointmentId?: string;
     walkinId?: string;
     therapistId?: string;
@@ -55,6 +66,10 @@ interface POSTerminalViewProps {
   offlineQueue?: any[];
   onlineTransactions?: SelectorOnlineTransaction[];
   therapists?: Therapist[];
+  appointments?: Appointment[];
+  walkinQueue?: WalkinQueueEntry[];
+  onAddWalkin?: (entry: WalkinQueueEntry) => Promise<void> | void;
+  onNavigateToWalkin?: () => void;
   isMobile?: boolean;
 }
 
@@ -80,6 +95,10 @@ export default function POSTerminalView({
   offlineQueue = [],
   onlineTransactions = [],
   therapists = [],
+  appointments = [],
+  walkinQueue = [],
+  onAddWalkin,
+  onNavigateToWalkin,
   isMobile: _isMobile = false,
 }: POSTerminalViewProps) {
   const cleanCashierId = (currentUser?.id && currentUser.id !== 'undefined' && currentUser.id !== 'null' && currentUser.id.trim() !== '')
@@ -105,6 +124,7 @@ export default function POSTerminalView({
   const readEmergencyCartBackup = (): {
     cart?: CartItem[];
     selectedCustomerId?: string;
+    guestNameInput?: string;
     activeAppointmentId?: string;
     activeWalkinId?: string;
   } | null => {
@@ -116,38 +136,60 @@ export default function POSTerminalView({
     }
   };
 
+  const skipBackupRef = useRef(false);
+
   const [cart, setCart] = useState<CartItem[]>(() => {
+    if (preFilledCart) return [];
     const parsed = readEmergencyCartBackup();
     return parsed?.cart && parsed.cart.length > 0 ? parsed.cart : [];
   });
 
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>(() => {
+    if (preFilledCart) return preFilledCart.customerId;
     const parsed = readEmergencyCartBackup();
     return parsed?.selectedCustomerId || '00000000-0000-0000-0000-000000000000';
   });
 
+  const [guestNameInput, setGuestNameInput] = useState<string>(() => {
+    if (preFilledCart) {
+      return preFilledCart.customerId === '00000000-0000-0000-0000-000000000000'
+        ? preFilledCart.customerName || ''
+        : '';
+    }
+    const parsed = readEmergencyCartBackup();
+    return parsed?.guestNameInput || '';
+  });
+
   const [activeAppointmentId, setActiveAppointmentId] = useState<string | undefined>(() => {
+    if (preFilledCart) return preFilledCart.appointmentId;
     const parsed = readEmergencyCartBackup();
     return parsed?.activeAppointmentId || undefined;
   });
 
   const [activeWalkinId, setActiveWalkinId] = useState<string | undefined>(() => {
+    if (preFilledCart) return preFilledCart.walkinId;
     const parsed = readEmergencyCartBackup();
     return parsed?.activeWalkinId || undefined;
   });
 
   useEffect(() => {
+    if (skipBackupRef.current) {
+      skipBackupRef.current = false;
+      sessionStorage.removeItem('fsrms_emergency_cart_backup');
+      return;
+    }
     if (cart.length > 0) {
       sessionStorage.setItem('fsrms_emergency_cart_backup', JSON.stringify({
         cart,
         selectedCustomerId,
+        guestNameInput,
         activeAppointmentId,
         activeWalkinId
       }));
     } else {
       sessionStorage.removeItem('fsrms_emergency_cart_backup');
     }
-  }, [cart, selectedCustomerId, activeAppointmentId, activeWalkinId]);
+  }, [cart, selectedCustomerId, guestNameInput, activeAppointmentId, activeWalkinId]);
 
   // Void Flow States (ID transaksi diturunkan dari lastTransactionMeta)
   const [lastTransactionMeta, setLastTransactionMeta] = useState<{
@@ -326,32 +368,78 @@ export default function POSTerminalView({
     [therapists]
   );
 
-  // Auto-fill draft transaction from appointment or walk-in queue
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const todayKey = getTodayJakartaDateKey(new Date(nowMs));
+
+  const treatmentMap = useMemo(
+    () => new Map(treatments.map((t) => [t.id, t])),
+    [treatments]
+  );
+
+  const chairStates = useMemo(
+    () =>
+      selectChairStates(therapists, walkinQueue, todayKey, {
+        appointments,
+        treatmentMap,
+        nowMs,
+      }),
+    [therapists, walkinQueue, todayKey, appointments, treatmentMap, nowMs]
+  );
+
+  const linkedScheduleLabel = useMemo(() => {
+    if (activeAppointmentId) {
+      const app = appointments.find((a) => a.id === activeAppointmentId);
+      if (app) return `Booking ${app.startTime}–${app.endTime} · ${app.patientName}`;
+    }
+    if (activeWalkinId) {
+      const entry = walkinQueue.find((w) => w.id === activeWalkinId);
+      if (entry) {
+        const startStr = formatWibTime(entry.started_at || entry.created_at);
+        return `Antrean ${formatQueueCode(entry.queue_number)} · ${entry.customer_name}${startStr ? ` (Mulai ${startStr})` : ''}`;
+      }
+    }
+    return null;
+  }, [activeAppointmentId, activeWalkinId, appointments, walkinQueue]);
+
+  // Auto-fill draft transaction from appointment or walk-in queue (mendukung multi-layanan)
   useEffect(() => {
     if (!preFilledCart) return;
-    if (preFilledCart.treatmentId && treatments.length === 0) return;
+    const requestedIds = resolveServiceIds(preFilledCart.treatmentId, preFilledCart.treatmentIds);
+    if (requestedIds.length > 0 && treatments.length === 0) return;
 
-    const treatment = preFilledCart.treatmentId
-      ? treatments.find((t) => t.id === preFilledCart.treatmentId)
+    const matchedBarber = preFilledCart.therapistId
+      ? therapists.find((t) => t.id === preFilledCart.therapistId)
       : undefined;
-    if (treatment) {
-      const matchedBarber = preFilledCart.therapistId
-        ? therapists.find((t) => t.id === preFilledCart.therapistId)
-        : undefined;
-      setCart([{
+    const matchedItems: CartItem[] = requestedIds
+      .map((id) => treatmentMap.get(id))
+      .filter((t): t is Treatment => Boolean(t))
+      .map((treatment) => ({
         treatment,
         quantity: 1,
         therapist_id: matchedBarber?.id || preFilledCart.therapistId || null,
         therapist_name: matchedBarber?.nama || null,
-      }]);
+      }));
+
+    if (matchedItems.length > 0) {
+      setCart(matchedItems);
     }
     setSelectedCustomerId(preFilledCart.customerId);
+    setGuestNameInput(
+      preFilledCart.customerId === '00000000-0000-0000-0000-000000000000'
+        ? preFilledCart.customerName || ''
+        : ''
+    );
     setActiveAppointmentId(preFilledCart.appointmentId);
     setActiveWalkinId(preFilledCart.walkinId);
     if (onClearPreFilledCart) {
       onClearPreFilledCart();
     }
-  }, [preFilledCart, treatments, therapists]);
+  }, [preFilledCart, treatments.length, treatmentMap, therapists]);
 
   // Payment State
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash');
@@ -368,6 +456,7 @@ export default function POSTerminalView({
   } | null>(null);
 
   const [isCheckoutSuccessOpen, setIsCheckoutSuccessOpen] = useState(false);
+  const [shouldRedirectToWalkin, setShouldRedirectToWalkin] = useState(false);
 
   const fallbackCustomer: Customer = {
     id: '00000000-0000-0000-0000-000000000000',
@@ -405,8 +494,15 @@ export default function POSTerminalView({
         };
       }
     }
-    return customers.find((c) => c.id === selectedCustomerId) || customers[0] || fallbackCustomer;
-  }, [CHECKOUT_V2_ENABLED, checkoutCustomerMode, customerPhoneInput, customerNameInput, customers, selectedCustomerId, fallbackCustomer]);
+    const matchedCustomer = customers.find((c) => c.id === selectedCustomerId) || customers[0] || fallbackCustomer;
+    if (
+      selectedCustomerId === '00000000-0000-0000-0000-000000000000' &&
+      guestNameInput.trim().length > 0
+    ) {
+      return { ...matchedCustomer, name: guestNameInput.trim() };
+    }
+    return matchedCustomer;
+  }, [CHECKOUT_V2_ENABLED, checkoutCustomerMode, customerPhoneInput, customerNameInput, customers, selectedCustomerId, guestNameInput, fallbackCustomer]);
 
   const requiresOfflineVerification = !isOnline && paymentMethod !== 'Cash';
 
@@ -421,7 +517,24 @@ export default function POSTerminalView({
     return Array.isArray(offlineQueue) && offlineQueue.some(item => item.type === 'CLOSE_CASH_SHIFT');
   }, [offlineQueue]);
 
-  const isCheckoutDisabled = cart.length === 0 || !isOfflineVerificationSatisfied || hasPendingClose;
+  const posScheduleEval = useMemo(
+    () =>
+      evaluatePosCartSchedule({
+        cart,
+        chairStates,
+        treatmentMap,
+        activeAppointmentId,
+        activeWalkinId,
+        nowMs,
+      }),
+    [cart, chairStates, treatmentMap, activeAppointmentId, activeWalkinId, nowMs]
+  );
+
+  const isCheckoutDisabled =
+    cart.length === 0 ||
+    !isOfflineVerificationSatisfied ||
+    hasPendingClose ||
+    posScheduleEval.hasConflict;
 
   // Cart operations
   const addToCart = (treatment: Treatment) => {
@@ -448,9 +561,75 @@ export default function POSTerminalView({
       if (next.length === 0) {
         setActiveAppointmentId(undefined);
         setActiveWalkinId(undefined);
+        setGuestNameInput('');
       }
       return next;
     });
+  };
+
+  const buildNewWalkinEntry = (isPaid: boolean): WalkinQueueEntry => {
+    const serviceIds = Array.from(new Set(cart.map((item) => item.treatment.id)));
+    const chosenBarberId = cart.find((item) => item.therapist_id)?.therapist_id || null;
+    const chosenChair = chosenBarberId
+      ? chairStates.find((c) => c.therapist.id === chosenBarberId)
+      : undefined;
+    const canSeatImmediately = Boolean(chosenBarberId && chosenChair?.status === 'Available');
+    const nextQueueNum = getNextQueueNumber(walkinQueue, todayKey);
+    const nowIso = new Date().toISOString();
+
+    const isWalkinGuest = selectedCustomerId === '00000000-0000-0000-0000-000000000000';
+    const customerName = isWalkinGuest
+      ? guestNameInput.trim() || `Walk-in ${formatQueueCode(nextQueueNum)}`
+      : activeCustomer.name;
+
+    return {
+      id: crypto.randomUUID(),
+      queue_date: todayKey,
+      queue_number: nextQueueNum,
+      customer_id: isWalkinGuest ? null : selectedCustomerId,
+      customer_name: customerName,
+      service_id: serviceIds[0] || null,
+      service_ids: serviceIds,
+      preferred_therapist_id: chosenBarberId,
+      assigned_therapist_id: canSeatImmediately ? chosenBarberId : null,
+      status: canSeatImmediately ? 'In Chair' : 'Waiting',
+      is_paid: isPaid,
+      notes: null,
+      started_at: canSeatImmediately ? nowIso : null,
+      completed_at: null,
+      created_at: nowIso,
+    };
+  };
+
+  const resetCartState = () => {
+    skipBackupRef.current = true;
+    sessionStorage.removeItem('fsrms_emergency_cart_backup');
+    setCart([]);
+    setGuestNameInput('');
+    setSelectedCustomerId('00000000-0000-0000-0000-000000000000');
+    setActiveAppointmentId(undefined);
+    setActiveWalkinId(undefined);
+    setSenderName('');
+    setCompressedImageMeta(null);
+  };
+
+  const handleStartWalkinFromPos = async () => {
+    if (
+      !onAddWalkin ||
+      cart.length === 0 ||
+      posScheduleEval.hasConflict ||
+      hasPendingClose ||
+      activeAppointmentId ||
+      activeWalkinId
+    ) {
+      return;
+    }
+
+    const newEntry = buildNewWalkinEntry(false);
+    resetCartState();
+    setIsMobileCartOpen(false);
+    await onAddWalkin(newEntry);
+    onNavigateToWalkin?.();
   };
 
   const assignBarberToCartItem = (treatmentId: string, therapistId: string) => {
@@ -511,6 +690,7 @@ export default function POSTerminalView({
   };
 
   const handleCheckout = async () => {
+    if (posScheduleEval.hasConflict) return;
     const txId = crypto.randomUUID();
     const nowIso = new Date().toISOString();
     const sessionId = crypto.randomUUID();
@@ -534,8 +714,25 @@ export default function POSTerminalView({
       };
     });
 
+    // Walk-in baru yang langsung bayar di depan (saat kapster dipilih) tetap menahan kursi sampai konfirmasi Selesai Cukur
+    const hasChosenBarber = cart.some((item) => Boolean(item.therapist_id));
+    const isNewPrepaidWalkin = !activeAppointmentId && !activeWalkinId && hasChosenBarber && Boolean(onAddWalkin);
+    let createdPrepaidWalkin: WalkinQueueEntry | null = null;
+    if (isNewPrepaidWalkin) {
+      createdPrepaidWalkin = buildNewWalkinEntry(true);
+      await onAddWalkin!(createdPrepaidWalkin);
+      if (selectedCustomerId === '00000000-0000-0000-0000-000000000000' && !guestNameInput.trim()) {
+        setGuestNameInput(createdPrepaidWalkin.customer_name);
+      }
+      setShouldRedirectToWalkin(true);
+    } else {
+      setShouldRedirectToWalkin(false);
+    }
+
     const finalCustomerId = CHECKOUT_V2_ENABLED ? null : selectedCustomerId;
-    const finalCustomerName = CHECKOUT_V2_ENABLED ? null : activeCustomer.name;
+    const finalCustomerName = CHECKOUT_V2_ENABLED
+      ? null
+      : (createdPrepaidWalkin?.customer_name || activeCustomer.name);
     const finalCustomerPhone = CHECKOUT_V2_ENABLED ? null : null;
 
     const tx: OfflineTransaction = {
@@ -547,6 +744,7 @@ export default function POSTerminalView({
       processed_by: cleanCashierId,
       operator_name: activeShift?.operator_name || undefined,
       appointment_id: activeAppointmentId,
+      walkin_id: activeWalkinId || createdPrepaidWalkin?.id || null,
       discount_id: activeCustomer.discount_id || undefined,
       discount_amount: discountAmount,
       payment_method: paymentMethod,
@@ -604,20 +802,20 @@ export default function POSTerminalView({
         if (tx.appointment_id) {
           const { data: appData, error: appErr } = await supabase
             .from('appointments')
-            .update({ status: 'Done' })
+            .update({ is_paid: true })
             .eq('id', tx.appointment_id)
             .select('id');
           if (!appErr && Array.isArray(appData) && appData.length > 0) {
             appointmentSyncedOnline = true;
           } else {
-            console.warn('Direct appointment Done update returned 0 rows or error:', appErr);
+            console.warn('Direct appointment is_paid update returned 0 rows or error:', appErr);
           }
         }
 
         if (activeWalkinId) {
           const { data: walkinData, error: walkinErr } = await supabase
             .from('walkin_queue')
-            .update({ status: 'Done', completed_at: new Date().toISOString() })
+            .update({ status: 'Done', is_paid: true, completed_at: new Date().toISOString() })
             .eq('id', activeWalkinId)
             .select('id');
           if (!walkinErr && Array.isArray(walkinData) && walkinData.length > 0) {
@@ -802,17 +1000,18 @@ export default function POSTerminalView({
   };
 
   const handleCloseReceipt = () => {
+    const goToWalkin = shouldRedirectToWalkin;
     setIsCheckoutSuccessOpen(false);
-    setCart([]);
-    setSenderName('');
-    setCompressedImageMeta(null);
-    setActiveAppointmentId(undefined);
-    setActiveWalkinId(undefined);
+    setShouldRedirectToWalkin(false);
+    resetCartState();
     setLastTransactionMeta(null);
     setVoidReason('');
     setVoidPin('');
     setVoidError('');
     setShowVoidInput(false);
+    if (goToWalkin) {
+      onNavigateToWalkin?.();
+    }
   };
 
   const handleVoidTransaction = async () => {
@@ -839,6 +1038,7 @@ export default function POSTerminalView({
         await persistExpectedCash(nextExpected);
       }
 
+      setShouldRedirectToWalkin(false);
       handleCloseReceipt();
     } catch (err: any) {
       setVoidError(err?.message || 'Gagal melakukan void transaksi.');
@@ -1002,93 +1202,84 @@ export default function POSTerminalView({
         />
       </div>
 
-      {/* RIGHT COLUMN: Cart Panel (Tetap stay di samping katalog pada tablet & desktop) */}
-      <div className="hidden min-[600px]:flex min-[600px]:flex-col w-[280px] md:w-[320px] lg:w-[340px] xl:w-[400px] flex-shrink-0 h-full min-h-0">
-        <CartPanel
-          cart={cart}
-          removeFromCart={removeFromCart}
-          barbers={activeBarbers}
-          onSelectBarber={assignBarberToCartItem}
-          subtotal={subtotal}
-          discountAmount={discountAmount}
-          activeDiscount={activeDiscount}
-          grandTotal={grandTotal}
-          activeCustomer={activeCustomer}
-          selectedCustomerId={selectedCustomerId}
-          setSelectedCustomerId={setSelectedCustomerId}
-          customers={customers}
-          CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
-          isCheckoutDisabled={isCheckoutDisabled}
-          hasPendingClose={hasPendingClose}
-          requiresOfflineVerification={requiresOfflineVerification}
-          offlineVerificationMode={offlineVerificationMode}
-          setOfflineVerificationMode={setOfflineVerificationMode}
-          senderName={senderName}
-          setSenderName={setSenderName}
-          compressedImageMeta={compressedImageMeta}
-          isCompressing={isCompressing}
-          triggerFileSelect={triggerFileSelect}
-          handleCheckout={handleCheckout}
-          paymentMethod={paymentMethod}
-          setPaymentMethod={setPaymentMethod}
-          isOnline={isOnline}
-        />
-      </div>
+      {(() => {
+        const sharedCartPanelProps = {
+          cart,
+          removeFromCart,
+          barbers: activeBarbers,
+          chairStates,
+          scheduleEvaluation: posScheduleEval,
+          activeAppointmentId,
+          activeWalkinId,
+          nowMs,
+          linkedScheduleLabel,
+          onSelectBarber: assignBarberToCartItem,
+          subtotal,
+          discountAmount,
+          activeDiscount,
+          grandTotal,
+          activeCustomer,
+          selectedCustomerId,
+          setSelectedCustomerId,
+          guestNameInput,
+          setGuestNameInput,
+          customers,
+          CHECKOUT_V2_ENABLED,
+          isCheckoutDisabled,
+          hasPendingClose,
+          requiresOfflineVerification,
+          offlineVerificationMode,
+          setOfflineVerificationMode,
+          senderName,
+          setSenderName,
+          compressedImageMeta,
+          isCompressing,
+          triggerFileSelect,
+          onStartWalkin: onAddWalkin ? handleStartWalkinFromPos : undefined,
+          paymentMethod,
+          setPaymentMethod,
+          isOnline,
+        };
 
-      {/* Mobile (< 600px) Cart Bottom Sheet Drawer */}
-      {isMobileCartOpen && (
-        <div className="min-[600px]:hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/40 backdrop-blur-xs animate-fade-in">
-          <div className="absolute inset-0" onClick={() => setIsMobileCartOpen(false)} />
-          <div className="relative bg-surface rounded-t-3xl shadow-2xl flex flex-col h-[85dvh] z-50 w-full">
-            <div className="px-6 py-4 border-b border-border flex justify-between items-center flex-shrink-0 bg-surface-dim rounded-t-3xl">
-              <div>
-                <h3 className="text-sm font-bold text-ink uppercase tracking-wider">Keranjang Belanja</h3>
-                <span className="text-[10px] text-ink-muted">Total: {cart.length} item layanan</span>
+        return (
+          <>
+            {/* RIGHT COLUMN: Cart Panel */}
+            <div className="hidden min-[600px]:flex min-[600px]:flex-col w-[280px] md:w-[320px] lg:w-[340px] xl:w-[400px] flex-shrink-0 h-full min-h-0">
+              <CartPanel {...sharedCartPanelProps} handleCheckout={handleCheckout} />
+            </div>
+
+            {/* Mobile (< 600px) Cart Bottom Sheet Drawer */}
+            {isMobileCartOpen && (
+              <div className="min-[600px]:hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/40 backdrop-blur-xs animate-fade-in">
+                <div className="absolute inset-0" onClick={() => setIsMobileCartOpen(false)} />
+                <div className="relative bg-surface rounded-t-3xl shadow-2xl flex flex-col h-[85dvh] z-50 w-full">
+                  <div className="px-6 py-4 border-b border-border flex justify-between items-center flex-shrink-0 bg-surface-dim rounded-t-3xl">
+                    <div>
+                      <h3 className="text-sm font-bold text-ink uppercase tracking-wider">Keranjang Belanja</h3>
+                      <span className="text-[10px] text-ink-muted">Total: {cart.length} item layanan</span>
+                    </div>
+                    <button 
+                      onClick={() => setIsMobileCartOpen(false)} 
+                      className="min-w-[48px] min-h-[48px] text-ink-muted hover:text-ink font-bold bg-surface border border-border rounded-full flex items-center justify-center shadow-sm cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <div className="flex-1 min-h-0 overflow-hidden p-4">
+                    <CartPanel
+                      {...sharedCartPanelProps}
+                      handleCheckout={async () => {
+                        await handleCheckout();
+                        setIsMobileCartOpen(false);
+                      }}
+                    />
+                  </div>
+                </div>
               </div>
-              <button 
-                onClick={() => setIsMobileCartOpen(false)} 
-                className="min-w-[48px] min-h-[48px] text-ink-muted hover:text-ink font-bold bg-surface border border-border rounded-full flex items-center justify-center shadow-sm cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="flex-1 min-h-0 overflow-hidden p-4">
-              <CartPanel
-                cart={cart}
-                removeFromCart={removeFromCart}
-                barbers={activeBarbers}
-                onSelectBarber={assignBarberToCartItem}
-                subtotal={subtotal}
-                discountAmount={discountAmount}
-                activeDiscount={activeDiscount}
-                grandTotal={grandTotal}
-                activeCustomer={activeCustomer}
-                selectedCustomerId={selectedCustomerId}
-                setSelectedCustomerId={setSelectedCustomerId}
-                customers={customers}
-                CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
-                isCheckoutDisabled={isCheckoutDisabled}
-                hasPendingClose={hasPendingClose}
-                requiresOfflineVerification={requiresOfflineVerification}
-                offlineVerificationMode={offlineVerificationMode}
-                setOfflineVerificationMode={setOfflineVerificationMode}
-                senderName={senderName}
-                setSenderName={setSenderName}
-                compressedImageMeta={compressedImageMeta}
-                isCompressing={isCompressing}
-                triggerFileSelect={triggerFileSelect}
-                handleCheckout={async () => {
-                  await handleCheckout();
-                  setIsMobileCartOpen(false);
-                }}
-                paymentMethod={paymentMethod}
-                setPaymentMethod={setPaymentMethod}
-                isOnline={isOnline}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+            )}
+          </>
+        );
+      })()}
 
       {/* Floating Action Button (FAB) Keranjang di Mobile (< 600px) */}
       {cart.length > 0 && !isMobileCartOpen && (

@@ -21,9 +21,11 @@ import {
   sanitizeOwnerPinInput,
   selectTodayHistorySummary,
   TodayTransactionRecord,
+  TransactionSource,
   voidTransactionWithOwnerPin,
 } from '../utils/transactionHistory';
 import { formatWibTime, getTodayJakartaDateKey } from '../utils/walkinQueue';
+import Pagination, { paginateItems } from './Pagination';
 import ReceiptModal from './pos/ReceiptModal';
 
 interface TodayTransactionsViewProps {
@@ -52,7 +54,10 @@ export default function TodayTransactionsView({
 
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'Done' | 'Voided'>('ALL');
   const [paymentFilter, setPaymentFilter] = useState<'ALL' | HistoryPaymentMethod>('ALL');
+  const [sourceFilter, setSourceFilter] = useState<'ALL' | TransactionSource>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 10;
 
   // State modal cetak ulang nota (simpan ID saja agar selalu sinkron dengan records)
   const [reprintId, setReprintId] = useState<string | null>(null);
@@ -136,9 +141,33 @@ export default function TodayTransactionsView({
       filterTodayTransactions(records, {
         statusFilter,
         paymentFilter,
+        sourceFilter,
         query: searchQuery,
       }),
-    [records, statusFilter, paymentFilter, searchQuery]
+    [records, statusFilter, paymentFilter, sourceFilter, searchQuery]
+  );
+
+  const hasActiveFilter =
+    statusFilter !== 'ALL' ||
+    sourceFilter !== 'ALL' ||
+    paymentFilter !== 'ALL' ||
+    searchQuery.trim().length > 0;
+
+  const resetFilters = () => {
+    setStatusFilter('ALL');
+    setSourceFilter('ALL');
+    setPaymentFilter('ALL');
+    setSearchQuery('');
+    setCurrentPage(1);
+  };
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [statusFilter, sourceFilter, paymentFilter, searchQuery]);
+
+  const paginated = useMemo(
+    () => paginateItems(filteredRecords, currentPage, PAGE_SIZE),
+    [filteredRecords, currentPage]
   );
 
   const reprintRecord = useMemo(
@@ -200,7 +229,7 @@ export default function TodayTransactionsView({
             Riwayat Transaksi Hari Ini
           </h2>
           <p className="text-xs text-ink-muted font-medium mt-0.5">
-            {todayDisplayLabel} · Cetak ulang nota &amp; otorisasi void wajib PIN Owner
+            {todayDisplayLabel}
           </p>
         </div>
 
@@ -254,26 +283,49 @@ export default function TodayTransactionsView({
       )}
 
       {/* Filter & Pencarian */}
-      <div className="bg-surface border border-border rounded-2xl p-4 shadow-premium-sm flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari no. nota, nama pelanggan, layanan, atau kapster..."
-            className="w-full min-h-[48px] pl-10 pr-3.5 bg-surface-dim border border-border rounded-xl text-xs text-ink focus:outline-none focus:border-[#0089CB]"
-          />
+      <div className="bg-surface border border-border rounded-2xl p-4 shadow-premium-sm space-y-3">
+        <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari no. nota, pelanggan, layanan, atau kapster..."
+              className="w-full min-h-[48px] pl-10 pr-10 bg-surface-dim border border-border rounded-xl text-xs text-ink focus:outline-none focus:border-[#0089CB]"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Hapus pencarian"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface-hover cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={loadHistory}
+            disabled={!isOnline || isLoading}
+            className="min-h-[48px] px-4 rounded-xl bg-surface-dim hover:bg-surface-hover border border-border text-ink-body flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer disabled:opacity-50 shrink-0"
+            title="Muat ulang riwayat"
+          >
+            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+            <span>Muat Ulang</span>
+          </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-center">
           <div className="flex gap-1 bg-surface-dim p-1 rounded-xl border border-border">
             {(['ALL', 'Done', 'Voided'] as const).map((status) => (
               <button
                 key={status}
                 type="button"
                 onClick={() => setStatusFilter(status)}
-                className={`px-3 min-h-[40px] rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                className={`flex-1 min-h-[40px] px-2.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
                   statusFilter === status
                     ? 'bg-surface text-ink-accent shadow-sm border border-border/50'
                     : 'text-ink-muted hover:text-ink'
@@ -285,10 +337,21 @@ export default function TodayTransactionsView({
           </div>
 
           <select
+            value={sourceFilter}
+            onChange={(e) => setSourceFilter(e.target.value as 'ALL' | TransactionSource)}
+            aria-label="Filter sumber transaksi"
+            className="w-full min-h-[48px] px-3 bg-surface-dim border border-border rounded-xl text-xs font-semibold text-ink focus:outline-none focus:border-[#0089CB] cursor-pointer"
+          >
+            <option value="ALL">Semua Sumber</option>
+            <option value="Walk-in">Walk-in</option>
+            <option value="Booking">Booking</option>
+          </select>
+
+          <select
             value={paymentFilter}
             onChange={(e) => setPaymentFilter(e.target.value as 'ALL' | HistoryPaymentMethod)}
             aria-label="Filter metode pembayaran"
-            className="min-h-[48px] px-3 bg-surface-dim border border-border rounded-xl text-xs font-semibold text-ink focus:outline-none focus:border-[#0089CB]"
+            className="w-full min-h-[48px] px-3 bg-surface-dim border border-border rounded-xl text-xs font-semibold text-ink focus:outline-none focus:border-[#0089CB] cursor-pointer"
           >
             <option value="ALL">Semua Metode</option>
             <option value="Cash">Cash</option>
@@ -298,13 +361,11 @@ export default function TodayTransactionsView({
 
           <button
             type="button"
-            onClick={loadHistory}
-            disabled={!isOnline || isLoading}
-            className="min-h-[48px] min-w-[48px] px-3 rounded-xl bg-surface-dim hover:bg-surface-hover border border-border text-ink-body flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer disabled:opacity-50"
-            title="Muat ulang riwayat"
+            disabled={!hasActiveFilter}
+            onClick={resetFilters}
+            className="w-full min-h-[48px] px-3 rounded-xl bg-surface-dim hover:bg-surface-hover border border-border text-xs font-bold text-ink-muted hover:text-ink cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">Muat Ulang</span>
+            Reset Filter
           </button>
         </div>
       </div>
@@ -325,13 +386,10 @@ export default function TodayTransactionsView({
         <div className="bg-surface border border-border rounded-2xl p-12 text-center space-y-1.5">
           <Receipt className="w-8 h-8 text-brand-text mx-auto opacity-70" />
           <p className="text-sm font-bold text-ink">Belum ada transaksi yang cocok</p>
-          <p className="text-xs text-ink-muted">
-            Transaksi yang tersinkronisasi hari ini akan tampil di sini untuk cetak ulang nota atau void.
-          </p>
         </div>
       ) : (
         <div className="space-y-3">
-          {filteredRecords.map((tx) => {
+          {paginated.items.map((tx) => {
             const isVoided = tx.status === 'Voided';
             const timeLabel = formatWibTime(tx.created_at) || '--:--';
             const voidTimeLabel = formatWibTime(tx.voided_at);
@@ -363,6 +421,15 @@ export default function TodayTransactionsView({
                     </span>
                     <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-brand-soft text-ink-accent border border-border-brand-soft">
                       {tx.payment_method}
+                    </span>
+                    <span
+                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border ${
+                        tx.source === 'Booking'
+                          ? 'bg-purple-soft text-purple-ink border-purple-border'
+                          : 'bg-warning-soft text-warning-ink border-warning-border'
+                      }`}
+                    >
+                      {tx.source}
                     </span>
                   </div>
 
@@ -427,6 +494,14 @@ export default function TodayTransactionsView({
               </div>
             );
           })}
+
+          <Pagination
+            currentPage={paginated.currentPage}
+            totalItems={filteredRecords.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setCurrentPage}
+            itemLabel="transaksi"
+          />
         </div>
       )}
 
