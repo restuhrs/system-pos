@@ -1,7 +1,7 @@
 import { openDB } from 'idb';
 
 const SECURE_DB_NAME = 'fsrms_secure_db';
-const SECURE_DB_VERSION = 12;
+const SECURE_DB_VERSION = 13;
 
 // Initialize secure promise-based IndexedDB engine (Version 2)
 // upgrade callback manages transition safely without wiping user data
@@ -95,6 +95,10 @@ export async function openSecureDB() {
         telStore.createIndex('by_priority',   'priority',    { unique: false });
         telStore.createIndex('by_created_at', 'created_at',  { unique: false });
         telStore.createIndex('by_retry',      'retry_count', { unique: false });
+      }
+      // v13: Cache lokal antrean walk-in & status kursi kapster
+      if (!db.objectStoreNames.contains('LOCAL_WALKIN_CACHE')) {
+        db.createObjectStore('LOCAL_WALKIN_CACHE', { keyPath: 'id' });
       }
     },
   });
@@ -623,7 +627,7 @@ export async function safeAddToQueue(mutationData, isMigration = false) {
     mutationData.correlationId = correlationId;
 
     const CRITICAL_MUTATION_TYPES = ['CREATE_TRANSACTION', 'CREATE_CASH_SHIFT'];
-    const NON_CRITICAL_BUSINESS_MUTATION_TYPES = ['UPDATE_TRANSACTION', 'CREATE_CUSTOMER', 'CREATE_SERVICE', 'CREATE_APPOINTMENT', 'UPDATE_APPOINTMENT'];
+    const NON_CRITICAL_BUSINESS_MUTATION_TYPES = ['UPDATE_TRANSACTION', 'CREATE_CUSTOMER', 'CREATE_SERVICE', 'CREATE_APPOINTMENT', 'UPDATE_APPOINTMENT', 'CREATE_WALKIN', 'UPDATE_WALKIN'];
     const DROPPABLE_TELEMETRY_OR_METRIC_MUTATION_TYPES = ['ADD_CUSTOMER_VISIT', 'UPDATE_CUSTOMER'];
 
     const isCritical = CRITICAL_MUTATION_TYPES.includes(mutationData.type);
@@ -678,7 +682,8 @@ export async function safeAddToQueue(mutationData, isMigration = false) {
     // 0b. UUID Validation Gate — entity creation mutations MUST have a valid UUID payload.id.
     const CREATE_MUTATION_TYPES = [
       'CREATE_CUSTOMER', 'CREATE_SERVICE', 'CREATE_APPOINTMENT',
-      'CREATE_TRANSACTION', 'CREATE_TRANSACTION_ITEM', 'CREATE_CASH_SHIFT'
+      'CREATE_TRANSACTION', 'CREATE_TRANSACTION_ITEM', 'CREATE_CASH_SHIFT',
+      'CREATE_WALKIN'
     ];
     const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     if (CREATE_MUTATION_TYPES.includes(mutationData.type) && mutationData.payload?.id) {

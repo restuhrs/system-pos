@@ -12,7 +12,9 @@ import {
   buildTransactionHeader,
   buildTransactionItemRows,
   buildTherapistPayload,
-  buildTherapistUpdatePayload
+  buildTherapistUpdatePayload,
+  buildWalkinPayload,
+  buildWalkinUpdatePayload
 } from './transactionPayload';
 
 function buildSyncResponse(ok, status, body) {
@@ -265,9 +267,11 @@ export function batchCoalesceMutations(mutations) {
     if (isParentA && !isParentB) return -1;
     if (isParentB && !isParentA) return 1;
 
-    // 2. Appointments before updates & transactions (due to FK / row existence)
+    // 2. Appointments & Walk-in creations before updates & transactions
     if (a.type === 'CREATE_APPOINTMENT' && (b.type === 'CREATE_TRANSACTION' || b.type === 'UPDATE_APPOINTMENT')) return -1;
     if (b.type === 'CREATE_APPOINTMENT' && (a.type === 'CREATE_TRANSACTION' || a.type === 'UPDATE_APPOINTMENT')) return 1;
+    if (a.type === 'CREATE_WALKIN' && b.type === 'UPDATE_WALKIN') return -1;
+    if (b.type === 'CREATE_WALKIN' && a.type === 'UPDATE_WALKIN') return 1;
 
     // 3. Transactions before Close Shift
     if (a.type !== 'CLOSE_CASH_SHIFT' && b.type === 'CLOSE_CASH_SHIFT') return -1;
@@ -758,6 +762,34 @@ async function doFlushMutationQueue() {
         const { data, error, status } = await query;
 
         response = buildSyncResponse(!error, status, error || data);
+      } else if (mut.type === 'CREATE_WALKIN') {
+        const query = supabase
+          .from('walkin_queue')
+          .upsert(buildWalkinPayload(mut.payload))
+          .select();
+        query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
+        const { data, error, status } = await query;
+
+        response = buildSyncResponse(!error, status, error || data);
+      } else if (mut.type === 'UPDATE_WALKIN') {
+        const query = supabase
+          .from('walkin_queue')
+          .update(buildWalkinUpdatePayload(mut.payload))
+          .eq('id', mut.payload.id)
+          .select();
+        query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
+        const { data, error, status } = await query;
+
+        const hasUpdatedRow = !error && Array.isArray(data) && data.length > 0;
+        const effectiveError = error || (!hasUpdatedRow
+          ? { message: `UPDATE_WALKIN affected 0 rows for id=${mut.payload.id}` }
+          : null);
+
+        response = buildSyncResponse(
+          hasUpdatedRow,
+          hasUpdatedRow ? status : (error ? status : 503),
+          effectiveError || data
+        );
       }
 
       if (response) {

@@ -12,10 +12,12 @@ import {
   CheckCircle,
   HelpCircle
 } from 'lucide-react';
-import { Appointment, Customer, Treatment, Therapist } from '../types';
+import { Appointment, Customer, Treatment, Therapist, WalkinQueueEntry } from '../types';
+import { findActiveWalkinConflict, formatQueueCode } from '../utils/walkinQueue';
 
 interface AppointmentsViewProps {
   appointments: Appointment[];
+  walkinEntries?: WalkinQueueEntry[];
   onAddAppointment?: (app: Appointment) => void;
   onSettleAppointment?: (app: Appointment) => void;
   onCancelAppointment?: (appId: string) => void;
@@ -168,6 +170,7 @@ function getAppointmentStatusBadge(status: string): { label: string; badgeClass:
 
 export default function AppointmentsView({ 
   appointments, 
+  walkinEntries = [],
   onAddAppointment, 
   onSettleAppointment,
   onCancelAppointment,
@@ -345,8 +348,28 @@ export default function AppointmentsView({
       }
     }
 
+    // Cek bentrok dengan tamu walk-in yang sedang aktif di kursi kapster hari ini
+    const walkinConflict = findActiveWalkinConflict({
+      walkinEntries,
+      treatments: activeTreatments,
+      therapistId: selectedTherapist,
+      dateKey: formData.dateKey,
+      targetStartMins: targetStart,
+      targetEndMins: targetEnd,
+    });
+    if (walkinConflict) {
+      const tName = activeTherapists.find(t => t.id === selectedTherapist)?.nama ?? selectedTherapist;
+      const estText = walkinConflict.estimatedEndLabel
+        ? ` (est. selesai ${walkinConflict.estimatedEndLabel})`
+        : ' (layanan belum dipilih)';
+      return {
+        isConflict: true,
+        reason: `Kapster ${tName} sedang melayani walk-in ${formatQueueCode(walkinConflict.entry.queue_number)} (${walkinConflict.entry.customer_name})${estText}.`
+      };
+    }
+
     return { isConflict: false, reason: '' };
-  }, [formData, allNormalizedAppointments, activeTherapists, activeTreatments]);
+  }, [formData, allNormalizedAppointments, walkinEntries, activeTherapists, activeTreatments]);
 
   const handleBookingSubmit = (e: React.FormEvent) => {
     e.preventDefault();

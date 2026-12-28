@@ -91,6 +91,24 @@ export interface Appointment {
   created_at?: string;
 }
 
+export type WalkinQueueStatus = 'Waiting' | 'In Chair' | 'Done' | 'Cancelled';
+
+export interface WalkinQueueEntry {
+  id: string;
+  queue_date: string; // YYYY-MM-DD (Asia/Jakarta)
+  queue_number: number;
+  customer_id?: string | null;
+  customer_name: string;
+  service_id?: string | null;
+  preferred_therapist_id?: string | null;
+  assigned_therapist_id?: string | null;
+  status: WalkinQueueStatus;
+  notes?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+  created_at: string;
+}
+
 // -------------------------------------------------------------------------
 // Cart Item — POS terminal
 // -------------------------------------------------------------------------

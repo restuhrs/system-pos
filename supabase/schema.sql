@@ -107,6 +107,25 @@ CREATE TABLE appointments (
 -- Enable RLS on appointments
 ALTER TABLE appointments ENABLE ROW LEVEL SECURITY;
 
+-- Table: walkin_queue (Antrean walk-in & status kursi kapster)
+CREATE TABLE walkin_queue (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    queue_date DATE NOT NULL DEFAULT ((NOW() AT TIME ZONE 'Asia/Jakarta')::date),
+    queue_number INTEGER NOT NULL CONSTRAINT chk_walkin_queue_number_positive CHECK (queue_number > 0),
+    customer_id UUID NULL REFERENCES customers(id) ON DELETE SET NULL,
+    customer_name VARCHAR(150) NOT NULL,
+    service_id UUID NULL REFERENCES services(id) ON DELETE SET NULL,
+    preferred_therapist_id UUID NULL REFERENCES therapists(id) ON DELETE SET NULL,
+    assigned_therapist_id UUID NULL REFERENCES therapists(id) ON DELETE SET NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'Waiting' CONSTRAINT chk_walkin_status CHECK (status IN ('Waiting', 'In Chair', 'Done', 'Cancelled')),
+    notes TEXT NULL,
+    started_at TIMESTAMPTZ NULL,
+    completed_at TIMESTAMPTZ NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE walkin_queue ENABLE ROW LEVEL SECURITY;
+
 -- -------------------------------------------------------------------------
 -- 5. Table: cash_shifts (Daily register tracking)
 -- -------------------------------------------------------------------------
@@ -552,4 +571,8 @@ FOR EACH ROW EXECUTE FUNCTION fn_log_table_activity();
 
 CREATE TRIGGER trg_audit_customers
 AFTER INSERT OR UPDATE OR DELETE ON customers
+FOR EACH ROW EXECUTE FUNCTION fn_log_table_activity();
+
+CREATE TRIGGER trg_audit_walkin_queue
+AFTER INSERT OR UPDATE OR DELETE ON walkin_queue
 FOR EACH ROW EXECUTE FUNCTION fn_log_table_activity();

@@ -18,6 +18,7 @@ import {
   Users,
   ShoppingBag,
   Calendar,
+  Armchair,
   Menu,
   LayoutDashboard,
   Bookmark,
@@ -42,6 +43,7 @@ const DashboardView = lazy(() => import('./components/DashboardView'));
 const CustomerDBView = lazy(() => import('./components/CustomerDBView'));
 const ServiceCatalogView = lazy(() => import('./components/ServiceCatalogView'));
 const AppointmentsView = lazy(() => import('./components/AppointmentsView'));
+const WalkinQueueView = lazy(() => import('./components/WalkinQueueView'));
 const UserManagementView = lazy(() => import('./components/UserManagementView'));
 const QueueInspector = lazy(() => import('./components/QueueInspector'));
 
@@ -68,8 +70,14 @@ import {
   HybridRevenueResult
 } from './utils/dashboardSelectors';
 
-import { Treatment, Customer, Appointment, Discount, SystemUser, Therapist } from './types';
-import { buildTherapistPayload, buildTherapistUpdatePayload } from './utils/transactionPayload';
+import { Treatment, Customer, Appointment, Discount, SystemUser, Therapist, WalkinQueueEntry } from './types';
+import {
+  buildTherapistPayload,
+  buildTherapistUpdatePayload,
+  buildWalkinPayload,
+  buildWalkinUpdatePayload
+} from './utils/transactionPayload';
+import { getTodayJakartaDateKey, selectChairStates } from './utils/walkinQueue';
 import { getQueueCount, safeAddToQueue, getOfflineSalesAggregate, bootstrapPublicCredentials, openSecureDB } from './utils/storageEngine';
 import { runCustomerIdRecovery, hasInvalidCustomerIds } from './utils/recoveryMigration';
 import { runIntegrityCheck } from './utils/integrityChecker';
@@ -213,14 +221,16 @@ export default function App() {
 
   const [posDraft, setPosDraft] = useState<{
     customerId: string;
-    treatmentId: string;
-    appointmentId: string;
+    treatmentId?: string;
+    appointmentId?: string;
+    walkinId?: string;
     therapistId?: string;
   } | null>(null);
 
   // Decoupled states using IndexedDB caches
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [walkinQueue, setWalkinQueue] = useState<WalkinQueueEntry[]>([]);
   const [therapists, setTherapists] = useState<Therapist[]>([]);
   const [services, setServices] = useState<any[]>([]);
 
@@ -449,6 +459,62 @@ export default function App() {
     }
   };
 
+  const fetchWalkinQueue = async () => {
+    const todayKey = getTodayJakartaDateKey();
+    try {
+      const db = await openSecureDB();
+      if (isOnline) {
+        const { supabase } = await import('./lib/supabaseClient');
+        const { data, error } = await supabase
+          .from('walkin_queue')
+          .select('*')
+          .eq('queue_date', todayKey)
+          .order('queue_number', { ascending: true });
+        if (error) throw error;
+        if (data) {
+          const [existingLocal, queuedMutations] = await Promise.all([
+            db.getAll('LOCAL_WALKIN_CACHE').catch(() => [] as WalkinQueueEntry[]),
+            db.getAll('OFFLINE_MUTATION_QUEUE').catch(() => [] as any[])
+          ]);
+          const pendingIds = new Set(
+            queuedMutations
+              .filter((m: any) => m.type === 'CREATE_WALKIN')
+              .map((m: any) => m.id)
+          );
+          const remoteIds = new Set(data.map((item: any) => item.id));
+          const pendingLocalOnly = existingLocal.filter(
+            (item: WalkinQueueEntry) =>
+              item.queue_date === todayKey && !remoteIds.has(item.id) && pendingIds.has(item.id)
+          );
+          const merged: WalkinQueueEntry[] = [...(data as WalkinQueueEntry[]), ...pendingLocalOnly];
+
+          const tx = db.transaction('LOCAL_WALKIN_CACHE', 'readwrite');
+          const store = tx.objectStore('LOCAL_WALKIN_CACHE');
+          await store.clear();
+          for (const item of merged) {
+            await store.put(item);
+          }
+          await tx.done;
+
+          setWalkinQueue(merged);
+          return;
+        }
+      }
+    } catch (err) {
+      console.warn("Failed to fetch walk-in queue from Supabase, loading from IndexedDB:", err);
+    }
+
+    try {
+      const db = await openSecureDB();
+      const allCached = await db.getAll('LOCAL_WALKIN_CACHE');
+      if (allCached && allCached.length > 0) {
+        setWalkinQueue(allCached.filter((item: WalkinQueueEntry) => item.queue_date === todayKey));
+      }
+    } catch (err) {
+      console.error("Failed to load offline walk-in queue from IndexedDB:", err);
+    }
+  };
+
   const fetchTherapists = async () => {
     try {
       const db = await openSecureDB();
@@ -603,6 +669,7 @@ export default function App() {
         fetchServices();
         fetchCustomers();
         fetchAppointments();
+        fetchWalkinQueue();
         runIntegrityAndAnomalyChecks();
       }
     };
@@ -783,15 +850,16 @@ export default function App() {
   useEffect(() => {
     if (!isLoggedIn) return;
     let isMounted = true;
-    if (isOnline) {
-      Promise.all([fetchCustomers(), fetchAppointments(), fetchTherapists(), fetchDiscounts(), fetchServices()])
-        .then(() => { if (!isMounted) return; })
-        .catch((err) => console.error("Batch fetch failed", err));
-    } else {
-      Promise.all([fetchCustomers(), fetchAppointments(), fetchTherapists(), fetchDiscounts(), fetchServices()])
-        .then(() => { if (!isMounted) return; })
-        .catch((err) => console.error("Batch offline load failed", err));
-    }
+    Promise.all([
+      fetchCustomers(),
+      fetchAppointments(),
+      fetchWalkinQueue(),
+      fetchTherapists(),
+      fetchDiscounts(),
+      fetchServices()
+    ])
+      .then(() => { if (!isMounted) return; })
+      .catch((err) => console.error(isOnline ? "Batch fetch failed" : "Batch offline load failed", err));
     return () => { isMounted = false; };
   }, [isOnline, isLoggedIn]);
 
@@ -1081,71 +1149,78 @@ export default function App() {
 
 
 
+  const syncRecordOrQueue = async (params: {
+    table: 'appointments' | 'walkin_queue';
+    action: 'upsert' | 'update';
+    id?: string;
+    payload: Record<string, unknown>;
+    queueType: 'CREATE_APPOINTMENT' | 'UPDATE_APPOINTMENT' | 'CREATE_WALKIN' | 'UPDATE_WALKIN';
+    queuePayload: Record<string, unknown>;
+    skipRemoteSync?: boolean;
+  }): Promise<boolean> => {
+    if (params.skipRemoteSync) return true;
+
+    if (isOnline) {
+      try {
+        const { supabase } = await import('./lib/supabaseClient');
+        if (params.action === 'upsert') {
+          const { error } = await supabase.from(params.table).upsert(params.payload).select('id');
+          if (error) throw error;
+          return true;
+        }
+        const { data, error } = await supabase
+          .from(params.table)
+          .update(params.payload)
+          .eq('id', params.id!)
+          .select('id');
+        if (error) throw error;
+        if (!Array.isArray(data) || data.length === 0) {
+          throw new Error(`${params.table} ${params.id} tidak diperbarui di server (0 baris terdampak)`);
+        }
+        return true;
+      } catch (err) {
+        console.warn(`Direct ${params.queueType} failed, queuing offline:`, err);
+      }
+    }
+
+    await safeAddToQueue({ type: params.queueType, payload: params.queuePayload });
+    await loadQueueCounts();
+    if (isOnline) triggerManualSync();
+    return false;
+  };
+
   const updateAppointmentStatus = async (
     app: Appointment,
     newStatus: 'Scheduled' | 'In Progress' | 'Done' | 'Cancelled',
     options?: { skipRemoteSync?: boolean }
   ) => {
     const updatedApp = { ...app, status: newStatus };
-    const dbPayload = {
-      id: app.id,
-      status: newStatus
-    };
-
     try {
       const db = await openSecureDB();
       const tx = db.transaction('LOCAL_APPOINTMENT_CACHE', 'readwrite');
       const store = tx.objectStore('LOCAL_APPOINTMENT_CACHE');
       const cached = await store.get(app.id);
-      if (cached) {
-        cached.status = newStatus;
-        await store.put(cached);
-      } else {
-        await store.put(updatedApp);
-      }
+      await store.put(cached ? { ...cached, status: newStatus } : updatedApp);
       await tx.done;
 
       setAppointments(prev => prev.map(a => a.id === app.id ? updatedApp : a));
 
-      if (options?.skipRemoteSync) return;
-
-      let syncedDirectly = false;
-      if (isOnline) {
-        try {
-          const { supabase } = await import('./lib/supabaseClient');
-          const { data, error } = await supabase
-            .from('appointments')
-            .update({ status: newStatus })
-            .eq('id', app.id)
-            .select('id, status');
-          if (error) throw error;
-          if (!Array.isArray(data) || data.length === 0) {
-            throw new Error(`Appointment ${app.id} tidak diperbarui di server (0 baris terdampak)`);
-          }
-          syncedDirectly = true;
-        } catch (err) {
-          console.warn(`Direct appointment status update (${newStatus}) failed, queuing offline:`, err);
-        }
-      }
-
-      if (!syncedDirectly) {
-        await safeAddToQueue({ type: 'UPDATE_APPOINTMENT', payload: dbPayload });
-        await loadQueueCounts();
-        if (isOnline) triggerManualSync();
-      }
+      await syncRecordOrQueue({
+        table: 'appointments',
+        action: 'update',
+        id: app.id,
+        payload: { status: newStatus },
+        queueType: 'UPDATE_APPOINTMENT',
+        queuePayload: { id: app.id, status: newStatus },
+        skipRemoteSync: options?.skipRemoteSync
+      });
     } catch (err: any) {
       console.error(`Failed to update appointment status to ${newStatus}:`, err);
     }
   };
 
   const handleAddAppointment = async (app: Appointment) => {
-    const todayWib = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Jakarta',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit'
-    }).format(new Date());
-    const appointmentTs = app.appointment_ts || `${todayWib}T${app.startTime}:00+07:00`;
+    const appointmentTs = app.appointment_ts || `${getTodayJakartaDateKey()}T${app.startTime}:00+07:00`;
     const enrichedApp: Appointment = { ...app, appointment_ts: appointmentTs };
 
     const dbPayload = {
@@ -1165,26 +1240,13 @@ export default function App() {
 
       setAppointments(prev => [...prev, enrichedApp]);
 
-      let syncedDirectly = false;
-      if (isOnline) {
-        try {
-          const { supabase } = await import('./lib/supabaseClient');
-          const { error } = await supabase
-            .from('appointments')
-            .upsert(dbPayload)
-            .select('id');
-          if (error) throw error;
-          syncedDirectly = true;
-        } catch (err) {
-          console.warn('Direct appointment insert failed, queuing offline:', err);
-        }
-      }
-
-      if (!syncedDirectly) {
-        await safeAddToQueue({ type: 'CREATE_APPOINTMENT', payload: dbPayload });
-        await loadQueueCounts();
-        if (isOnline) triggerManualSync();
-      }
+      const syncedDirectly = await syncRecordOrQueue({
+        table: 'appointments',
+        action: 'upsert',
+        payload: dbPayload,
+        queueType: 'CREATE_APPOINTMENT',
+        queuePayload: dbPayload
+      });
 
       setNotifications(prev => [
         syncedDirectly
@@ -1202,7 +1264,9 @@ export default function App() {
     grandTotal: number,
     updatedCustomersList?: Customer[],
     appointmentId?: string,
-    appointmentAlreadySynced?: boolean
+    appointmentAlreadySynced?: boolean,
+    walkinId?: string,
+    walkinAlreadySynced?: boolean
   ) => {
     if (isOnline) {
       if (updatedCustomersList) {
@@ -1221,33 +1285,158 @@ export default function App() {
         await updateAppointmentStatus(app, 'Done', { skipRemoteSync: Boolean(appointmentAlreadySynced) });
       } else {
         setAppointments(prev => prev.map(a => a.id === appointmentId ? { ...a, status: 'Done' } : a));
-        if (!appointmentAlreadySynced) {
-          let syncedDirectly = false;
-          if (isOnline) {
-            try {
-              const { supabase } = await import('./lib/supabaseClient');
-              const { data, error } = await supabase
-                .from('appointments')
-                .update({ status: 'Done' })
-                .eq('id', appointmentId)
-                .select('id');
-              if (!error && Array.isArray(data) && data.length > 0) {
-                syncedDirectly = true;
-              }
-            } catch (err) {
-              console.warn('Direct fallback appointment Done update failed:', err);
-            }
-          }
-          if (!syncedDirectly) {
-            await safeAddToQueue({ type: 'UPDATE_APPOINTMENT', payload: { id: appointmentId, status: 'Done' } });
-            await loadQueueCounts();
-            if (isOnline) triggerManualSync();
-          }
-        }
+        await syncRecordOrQueue({
+          table: 'appointments',
+          action: 'update',
+          id: appointmentId,
+          payload: { status: 'Done' },
+          queueType: 'UPDATE_APPOINTMENT',
+          queuePayload: { id: appointmentId, status: 'Done' },
+          skipRemoteSync: Boolean(appointmentAlreadySynced)
+        });
       }
       setNotifications(prev => [`Booking #${appointmentId.substring(0, 8)} lunas & diset 'Done'!`, ...prev]);
       setNotificationsCount(n => n + 1);
     }
+
+    if (walkinId) {
+      const completedAt = new Date().toISOString();
+      const entry = walkinQueue.find(w => w.id === walkinId);
+      if (entry) {
+        await updateWalkinEntry(
+          entry,
+          { status: 'Done', completed_at: completedAt },
+          { skipRemoteSync: Boolean(walkinAlreadySynced) }
+        );
+      } else {
+        setWalkinQueue(prev =>
+          prev.map(w => w.id === walkinId ? { ...w, status: 'Done', completed_at: completedAt } : w)
+        );
+        await syncRecordOrQueue({
+          table: 'walkin_queue',
+          action: 'update',
+          id: walkinId,
+          payload: { status: 'Done', completed_at: completedAt },
+          queueType: 'UPDATE_WALKIN',
+          queuePayload: { id: walkinId, status: 'Done', completed_at: completedAt },
+          skipRemoteSync: Boolean(walkinAlreadySynced)
+        });
+      }
+      setNotifications(prev => [`Antrean walk-in lunas & kursi kembali tersedia.`, ...prev]);
+      setNotificationsCount(n => n + 1);
+    }
+  };
+
+  const handleAddWalkin = async (entry: WalkinQueueEntry) => {
+    const dbPayload = buildWalkinPayload(entry);
+    try {
+      const db = await openSecureDB();
+      const tx = db.transaction('LOCAL_WALKIN_CACHE', 'readwrite');
+      await tx.objectStore('LOCAL_WALKIN_CACHE').put(entry);
+      await tx.done;
+
+      setWalkinQueue(prev => [...prev, entry]);
+
+      await syncRecordOrQueue({
+        table: 'walkin_queue',
+        action: 'upsert',
+        payload: dbPayload,
+        queueType: 'CREATE_WALKIN',
+        queuePayload: dbPayload
+      });
+
+      setNotifications(prev => [
+        `Antrean #${String(entry.queue_number).padStart(2, '0')} (${entry.customer_name}) ditambahkan.`,
+        ...prev
+      ]);
+      setNotificationsCount(n => n + 1);
+    } catch (err) {
+      console.error('Failed to add walk-in entry:', err);
+    }
+  };
+
+  const updateWalkinEntry = async (
+    entry: WalkinQueueEntry,
+    updates: Partial<WalkinQueueEntry>,
+    options?: { skipRemoteSync?: boolean }
+  ) => {
+    const updated: WalkinQueueEntry = { ...entry, ...updates };
+    const dbUpdates = buildWalkinUpdatePayload(updates);
+
+    try {
+      const db = await openSecureDB();
+      const tx = db.transaction('LOCAL_WALKIN_CACHE', 'readwrite');
+      await tx.objectStore('LOCAL_WALKIN_CACHE').put(updated);
+      await tx.done;
+
+      setWalkinQueue(prev => prev.map(item => item.id === entry.id ? updated : item));
+
+      await syncRecordOrQueue({
+        table: 'walkin_queue',
+        action: 'update',
+        id: entry.id,
+        payload: dbUpdates,
+        queueType: 'UPDATE_WALKIN',
+        queuePayload: { id: entry.id, ...dbUpdates },
+        skipRemoteSync: options?.skipRemoteSync
+      });
+    } catch (err) {
+      console.error('Failed to update walk-in entry:', err);
+    }
+  };
+
+  const handleAssignWalkinToChair = async (entry: WalkinQueueEntry, therapistId: string) => {
+    const todayKey = getTodayJakartaDateKey();
+    const chairState = selectChairStates(therapists, walkinQueue, todayKey, {
+      appointments,
+      treatments
+    }).find(c => c.therapist.id === therapistId);
+    if (!chairState || chairState.status !== 'Available') return;
+
+    await updateWalkinEntry(entry, {
+      status: 'In Chair',
+      assigned_therapist_id: therapistId,
+      started_at: new Date().toISOString()
+    });
+    const barber = therapists.find(t => t.id === therapistId);
+    setNotifications(prev => [
+      `${entry.customer_name} masuk kursi ${barber ? barber.nama : 'Kapster'}.`,
+      ...prev
+    ]);
+    setNotificationsCount(n => n + 1);
+  };
+
+  const handleCompleteWalkin = async (entry: WalkinQueueEntry) => {
+    await updateWalkinEntry(entry, {
+      status: 'Done',
+      completed_at: new Date().toISOString()
+    });
+    setNotifications(prev => [`Antrean ${entry.customer_name} selesai dilayani.`, ...prev]);
+    setNotificationsCount(n => n + 1);
+  };
+
+  const handleCancelWalkin = async (entry: WalkinQueueEntry) => {
+    await updateWalkinEntry(entry, {
+      status: 'Cancelled',
+      completed_at: new Date().toISOString()
+    });
+    setNotifications(prev => [`Antrean ${entry.customer_name} dibatalkan.`, ...prev]);
+    setNotificationsCount(n => n + 1);
+  };
+
+  const handleSettleWalkin = async (entry: WalkinQueueEntry) => {
+    setPosDraft({
+      customerId: entry.customer_id || '00000000-0000-0000-0000-000000000000',
+      treatmentId: entry.service_id || undefined,
+      walkinId: entry.id,
+      therapistId: entry.assigned_therapist_id || entry.preferred_therapist_id || undefined
+    });
+    setCurrentTab('pos');
+    setNotifications(prev => [
+      `Antrean ${entry.customer_name} dipindahkan ke POS Terminal. Selesaikan pembayaran untuk mengosongkan kursi.`,
+      ...prev
+    ]);
+    setNotificationsCount(n => n + 1);
   };
 
   const handleAddTherapist = async (therapist: Therapist) => {
@@ -1375,6 +1564,7 @@ export default function App() {
     switch(currentTab) {
       case 'dashboard': return 'Dashboard';
       case 'pos': return 'POS Terminal';
+      case 'walkin': return 'Antrean Walk-in & Kursi';
       case 'customers': return 'Customer Database';
       case 'catalog': return 'Service Catalog';
       case 'appointments': return 'Board Jadwal - Appointments';
@@ -1687,6 +1877,30 @@ export default function App() {
             </Suspense>
           )}
  
+          {currentTab === 'walkin' && (
+            <Suspense fallback={
+              <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
+                <div className="w-8 h-8 border-4 border-[#0089CB] border-t-transparent rounded-full animate-spin mx-auto" />
+                <p className="text-xs text-on-surface-variant font-semibold">Memuat Papan Antrean...</p>
+              </div>
+            }>
+              <WalkinQueueView
+                entries={walkinQueue}
+                appointments={appointments}
+                therapists={therapists}
+                treatments={treatments}
+                customers={customers}
+                onAddWalkin={handleAddWalkin}
+                onAssignToChair={handleAssignWalkinToChair}
+                onCompleteWalkin={handleCompleteWalkin}
+                onCancelWalkin={handleCancelWalkin}
+                onSettleWalkin={handleSettleWalkin}
+                onSettleAppointment={handleSettleAppointment}
+                userRole={userRole}
+              />
+            </Suspense>
+          )}
+
           {currentTab === 'appointments' && (
             <Suspense fallback={
               <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
@@ -1696,6 +1910,7 @@ export default function App() {
             }>
               <AppointmentsView 
                 appointments={appointments} 
+                walkinEntries={walkinQueue}
                 customers={customers}
                 treatments={treatments}
                 therapistList={therapists}
@@ -1936,18 +2151,18 @@ export default function App() {
             <span className="text-[11px] mt-0.5">Terminal POS</span>
           </button>
           <button 
+            onClick={() => { setCurrentTab('walkin'); setIsMobileMenuOpen(false); }}
+            className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1.5 cursor-pointer ${currentTab === 'walkin' && !isMobileMenuOpen ? 'text-ink-accent font-bold' : 'text-ink-muted'}`}
+          >
+            <Armchair className="w-5 h-5" />
+            <span className="text-[11px] mt-0.5">Antrean</span>
+          </button>
+          <button 
             onClick={() => { setCurrentTab('appointments'); setIsMobileMenuOpen(false); }}
             className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1.5 cursor-pointer ${currentTab === 'appointments' && !isMobileMenuOpen ? 'text-ink-accent font-bold' : 'text-ink-muted'}`}
           >
             <Calendar className="w-5 h-5" />
             <span className="text-[11px] mt-0.5">Janji Temu</span>
-          </button>
-          <button 
-            onClick={() => { setCurrentTab('customers'); setIsMobileMenuOpen(false); }}
-            className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1.5 cursor-pointer ${currentTab === 'customers' && !isMobileMenuOpen ? 'text-ink-accent font-bold' : 'text-ink-muted'}`}
-          >
-            <Users className="w-5 h-5" />
-            <span className="text-[11px] mt-0.5">Pelanggan</span>
           </button>
           <button 
             onClick={() => setIsMobileMenuOpen(true)}
@@ -1981,6 +2196,13 @@ export default function App() {
                   <span>Dashboard</span>
                 </button>
               )}
+              <button 
+                onClick={() => { setCurrentTab('customers'); setIsMobileMenuOpen(false); }}
+                className={`flex items-center gap-3 p-3.5 min-h-[52px] border rounded-2xl cursor-pointer ${currentTab === 'customers' ? 'bg-brand-soft border-border-brand-soft text-ink-accent font-bold' : 'border-border text-ink-body hover:bg-surface-dim'}`}
+              >
+                <Users className="w-4 h-4 text-brand-text" />
+                <span>Pelanggan</span>
+              </button>
               <button 
                 onClick={() => { setCurrentTab('catalog'); setIsMobileMenuOpen(false); }}
                 className={`flex items-center gap-3 p-3.5 min-h-[52px] border rounded-2xl cursor-pointer ${currentTab === 'catalog' ? 'bg-brand-soft border-border-brand-soft text-ink-accent font-bold' : 'border-border text-ink-body hover:bg-surface-dim'}`}

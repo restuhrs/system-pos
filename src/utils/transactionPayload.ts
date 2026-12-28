@@ -113,3 +113,49 @@ export function buildTherapistUpdatePayload(updates: Partial<RawTherapistPayload
   }
   return result;
 }
+
+export interface RawWalkinPayload {
+  id: string;
+  queue_date?: string;
+  queue_number?: number;
+  customer_id?: string | null;
+  customer_name?: string;
+  service_id?: string | null;
+  preferred_therapist_id?: string | null;
+  assigned_therapist_id?: string | null;
+  status?: string;
+  notes?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+  created_at?: string;
+}
+
+export function buildWalkinPayload(payload: RawWalkinPayload) {
+  return {
+    id: payload.id,
+    queue_date: payload.queue_date,
+    queue_number: Math.max(1, Math.floor(Number(payload.queue_number) || 1)),
+    customer_id: payload.customer_id || null,
+    customer_name: (payload.customer_name || 'Tamu Walk-in').trim(),
+    service_id: payload.service_id || null,
+    preferred_therapist_id: payload.preferred_therapist_id || null,
+    assigned_therapist_id: payload.assigned_therapist_id || null,
+    status: payload.status || 'Waiting',
+    notes: payload.notes || null,
+    started_at: payload.started_at || null,
+    completed_at: payload.completed_at || null,
+    created_at: payload.created_at || new Date().toISOString(),
+  };
+}
+
+export function buildWalkinUpdatePayload(updates: Partial<RawWalkinPayload>) {
+  const result: Record<string, unknown> = {};
+  if (updates.status !== undefined) result.status = updates.status;
+  if (updates.assigned_therapist_id !== undefined) result.assigned_therapist_id = updates.assigned_therapist_id || null;
+  if (updates.preferred_therapist_id !== undefined) result.preferred_therapist_id = updates.preferred_therapist_id || null;
+  if (updates.service_id !== undefined) result.service_id = updates.service_id || null;
+  if (updates.notes !== undefined) result.notes = updates.notes || null;
+  if (updates.started_at !== undefined) result.started_at = updates.started_at || null;
+  if (updates.completed_at !== undefined) result.completed_at = updates.completed_at || null;
+  return result;
+}

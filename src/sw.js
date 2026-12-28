@@ -19,7 +19,9 @@ import {
   buildTransactionHeader,
   buildTransactionItemRows,
   buildTherapistPayload,
-  buildTherapistUpdatePayload
+  buildTherapistUpdatePayload,
+  buildWalkinPayload,
+  buildWalkinUpdatePayload
 } from './utils/transactionPayload';
 
 // Global SW Crash Telemetry — harus SETELAH import (ES module spec)
@@ -431,6 +433,39 @@ async function backgroundSyncFlush() {
         if (!response.ok) {
           const errBody = await response.text().catch(() => response.statusText);
           throw new Error(`Therapist update failed [${response.status}]: ${errBody}`);
+        }
+      } else if (mut.type === 'CREATE_WALKIN') {
+        response = await fetch(`${supabaseUrl}/rest/v1/walkin_queue`, {
+          method: 'POST',
+          headers: {
+            ...headers,
+            'Prefer': 'resolution=merge-duplicates,return=representation'
+          },
+          body: JSON.stringify(buildWalkinPayload(mut.payload))
+        });
+
+        if (!response.ok) {
+          const errBody = await response.text().catch(() => response.statusText);
+          throw new Error(`Walkin upsert failed [${response.status}]: ${errBody}`);
+        }
+      } else if (mut.type === 'UPDATE_WALKIN') {
+        response = await fetch(
+          `${supabaseUrl}/rest/v1/walkin_queue?id=eq.${encodeURIComponent(mut.payload.id)}`,
+          {
+            method: 'PATCH',
+            headers: {
+              ...headers,
+              'Prefer': 'return=representation'
+            },
+            body: JSON.stringify(buildWalkinUpdatePayload(mut.payload))
+          }
+        );
+
+        if (response.ok) {
+          const updatedRows = await response.clone().json().catch(() => null);
+          if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
+            throw new Error(`UPDATE_WALKIN affected 0 rows for id=${mut.payload.id}`);
+          }
         }
       }
 

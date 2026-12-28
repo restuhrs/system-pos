@@ -4,6 +4,7 @@ import {
   Users, 
   Bookmark, 
   Calendar, 
+  Armchair,
   Settings, 
   Plus, 
   User, 
@@ -35,6 +36,7 @@ export default function Sidebar({
   const navItems = [
     ...(userRole === 'Owner/Manager' ? [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }] : []),
     ...(userRole !== 'Terapis' ? [{ id: 'pos', label: 'Terminal POS', icon: ShoppingBag }] : []),
+    { id: 'walkin', label: 'Antrean Walk-in', icon: Armchair },
     { id: 'customers', label: 'Basis Data Pelanggan', icon: Users },
     { id: 'catalog', label: 'Katalog Layanan', icon: Bookmark },
     { id: 'appointments', label: 'Matriks Janji Temu', icon: Calendar },

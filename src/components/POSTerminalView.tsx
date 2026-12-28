@@ -29,15 +29,18 @@ interface POSTerminalViewProps {
     amount: number,
     updatedCustomersList: Customer[],
     appointmentId?: string,
-    appointmentAlreadySynced?: boolean
+    appointmentAlreadySynced?: boolean,
+    walkinId?: string,
+    walkinAlreadySynced?: boolean
   ) => void;
   customers: Customer[];
   isOnline: boolean;
   onRefreshQueues: () => void;
   preFilledCart?: {
     customerId: string;
-    treatmentId: string;
-    appointmentId: string;
+    treatmentId?: string;
+    appointmentId?: string;
+    walkinId?: string;
     therapistId?: string;
   } | null;
   onClearPreFilledCart?: () => void;
@@ -102,6 +105,7 @@ export default function POSTerminalView({
     cart?: CartItem[];
     selectedCustomerId?: string;
     activeAppointmentId?: string;
+    activeWalkinId?: string;
   } | null => {
     try {
       const backup = sessionStorage.getItem('fsrms_emergency_cart_backup');
@@ -126,17 +130,23 @@ export default function POSTerminalView({
     return parsed?.activeAppointmentId || undefined;
   });
 
+  const [activeWalkinId, setActiveWalkinId] = useState<string | undefined>(() => {
+    const parsed = readEmergencyCartBackup();
+    return parsed?.activeWalkinId || undefined;
+  });
+
   useEffect(() => {
     if (cart.length > 0) {
       sessionStorage.setItem('fsrms_emergency_cart_backup', JSON.stringify({
         cart,
         selectedCustomerId,
-        activeAppointmentId
+        activeAppointmentId,
+        activeWalkinId
       }));
     } else {
       sessionStorage.removeItem('fsrms_emergency_cart_backup');
     }
-  }, [cart, selectedCustomerId, activeAppointmentId]);
+  }, [cart, selectedCustomerId, activeAppointmentId, activeWalkinId]);
 
   // Void Flow States (ID transaksi diturunkan dari lastTransactionMeta)
   const [lastTransactionMeta, setLastTransactionMeta] = useState<{
@@ -313,11 +323,14 @@ export default function POSTerminalView({
     [therapists]
   );
 
-  // Auto-fill draft transaction from appointment
+  // Auto-fill draft transaction from appointment or walk-in queue
   useEffect(() => {
-    if (!preFilledCart || treatments.length === 0) return;
+    if (!preFilledCart) return;
+    if (preFilledCart.treatmentId && treatments.length === 0) return;
 
-    const treatment = treatments.find((t) => t.id === preFilledCart.treatmentId);
+    const treatment = preFilledCart.treatmentId
+      ? treatments.find((t) => t.id === preFilledCart.treatmentId)
+      : undefined;
     if (treatment) {
       const matchedBarber = preFilledCart.therapistId
         ? therapists.find((t) => t.id === preFilledCart.therapistId)
@@ -331,6 +344,7 @@ export default function POSTerminalView({
     }
     setSelectedCustomerId(preFilledCart.customerId);
     setActiveAppointmentId(preFilledCart.appointmentId);
+    setActiveWalkinId(preFilledCart.walkinId);
     if (onClearPreFilledCart) {
       onClearPreFilledCart();
     }
@@ -430,6 +444,7 @@ export default function POSTerminalView({
         : prev.filter((item) => item.treatment.id !== treatmentId);
       if (next.length === 0) {
         setActiveAppointmentId(undefined);
+        setActiveWalkinId(undefined);
       }
       return next;
     });
@@ -556,6 +571,7 @@ export default function POSTerminalView({
     let updatedCusts = [...customers];
     let syncedOnline = false;
     let appointmentSyncedOnline = false;
+    let walkinSyncedOnline = false;
 
     if (isOnline) {
       try {
@@ -592,6 +608,19 @@ export default function POSTerminalView({
             appointmentSyncedOnline = true;
           } else {
             console.warn('Direct appointment Done update returned 0 rows or error:', appErr);
+          }
+        }
+
+        if (activeWalkinId) {
+          const { data: walkinData, error: walkinErr } = await supabase
+            .from('walkin_queue')
+            .update({ status: 'Done', completed_at: new Date().toISOString() })
+            .eq('id', activeWalkinId)
+            .select('id');
+          if (!walkinErr && Array.isArray(walkinData) && walkinData.length > 0) {
+            walkinSyncedOnline = true;
+          } else {
+            console.warn('Direct walkin Done update returned 0 rows or error:', walkinErr);
           }
         }
 
@@ -643,7 +672,14 @@ export default function POSTerminalView({
       onRefreshQueues();
     }
 
-    onAddTransaction(grandTotal, updatedCusts, activeAppointmentId, appointmentSyncedOnline);
+    onAddTransaction(
+      grandTotal,
+      updatedCusts,
+      activeAppointmentId,
+      appointmentSyncedOnline,
+      activeWalkinId,
+      walkinSyncedOnline
+    );
     setLastTransactionMeta({
       id: tx.id,
       paymentMethod,
@@ -768,6 +804,7 @@ export default function POSTerminalView({
     setSenderName('');
     setCompressedImageMeta(null);
     setActiveAppointmentId(undefined);
+    setActiveWalkinId(undefined);
     setLastTransactionMeta(null);
     setVoidReason('');
     setShowVoidInput(false);
