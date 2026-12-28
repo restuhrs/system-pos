@@ -22,3 +22,11 @@
 | `C-06` | Toggle Tema | `src/App.tsx`, `src/components/**` | Tambah tombol toggle gelap–terang di header & terapkan token adaptif UI. | `b06ff85` |
 | `C-07` | Engine & Animasi Tema | `src/hooks/useTheme.ts`, `src/index.css` | Tambah `useTheme`, token `light-dark()`, View Transitions API, & fallback CSS. | `a92252c` |
 | `C-08` | Responsif Tablet & `>=48px` | `src/index.css`, `src/components/pos/ProductCatalog.tsx`, `src/components/pos/**`, `src/components/*.tsx` | Terapkan kontrol minimal `48px`, `touch-action: manipulation`, katalog 1 kolom di tablet, & grid KPI responsif. | `c607bd3` |
+
+## 3. Pengujian Hitungan Uang (`src/utils/posCalculations.test.ts`)
+
+| Tahap | Ringkasan | Bukti |
+| :--- | :--- | :--- |
+| **1. Hitungan Manual** | 2 layanan × Rp50.000 = Rp100.000; diskon 10% = Rp10.000; **total = Rp90.000**. | ![Hitungan manual 2 layanan diskon 10%](docs/images/pos-manual.png) |
+| **2. Tes Vitest Lolos (6/6)** | Kasus 2 layanan diskon 10%, diskon > total (`0`), tunai kurang, kembalian, komisi `0%`, & komisi `40%`. | ![Hasil 6/6 tes Vitest lolos](docs/images/pos-test-pass.png) |
+| **3. Tes Gagal Saat Rumus Diubah** | Rumus `grandTotal` diubah sementara (`+` ganti `-`) → 2 tes langsung gagal sebagai bukti tes aktif menjaga rumus. | ![Hasil 2 tes gagal saat rumus diubah](docs/images/pos-test-fail.png) |
