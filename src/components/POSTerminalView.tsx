@@ -12,6 +12,7 @@ import {
   sanitizeCommissionRate,
 } from '../utils/posCalculations';
 import { buildTransactionHeader, buildTransactionItemRows } from '../utils/transactionPayload';
+import { voidTransactionWithOwnerPin } from '../utils/transactionHistory';
 
 // Import newly refactored subcomponents
 import ProductCatalog from './pos/ProductCatalog';
@@ -156,6 +157,8 @@ export default function POSTerminalView({
   } | null>(null);
   const lastTransactionId = lastTransactionMeta?.id ?? null;
   const [voidReason, setVoidReason] = useState('');
+  const [voidPin, setVoidPin] = useState('');
+  const [voidError, setVoidError] = useState('');
   const [isVoiding, setIsVoiding] = useState(false);
   const [showVoidInput, setShowVoidInput] = useState(false);
 
@@ -807,48 +810,40 @@ export default function POSTerminalView({
     setActiveWalkinId(undefined);
     setLastTransactionMeta(null);
     setVoidReason('');
+    setVoidPin('');
+    setVoidError('');
     setShowVoidInput(false);
   };
 
   const handleVoidTransaction = async () => {
     if (!lastTransactionId || !voidReason.trim()) return;
     setIsVoiding(true);
+    setVoidError('');
     try {
-      if (isOnline) {
-        const { supabase } = await import('../lib/supabaseClient');
-        const { error } = await supabase.from('transactions').update({
-          status: 'Voided',
-          voided_by: currentUser?.id || 'd0000000-0000-0000-0000-000000000001',
-          voided_at: new Date().toISOString(),
-          void_reason: voidReason
-        }).eq('id', lastTransactionId);
+      await voidTransactionWithOwnerPin({
+        transactionId: lastTransactionId,
+        reason: voidReason,
+        pin: voidPin,
+        isOnline,
+        syncActiveShiftCash: false,
+      });
 
-        if (error) throw error;
+      setSessionVoidedTxIds((prev) => [...prev, lastTransactionId]);
+      setSessionOnlineCashTxs((prev) => prev.filter((item) => item.id !== lastTransactionId));
 
-        setSessionVoidedTxIds((prev) => [...prev, lastTransactionId]);
-        setSessionOnlineCashTxs((prev) => prev.filter((item) => item.id !== lastTransactionId));
-
-        if (lastTransactionMeta?.paymentMethod === 'Cash' && activeShift) {
-          const nextExpected = Math.max(
-            activeShift.starting_cash,
-            currentShiftSummary.expectedCash - lastTransactionMeta.totalAmount
-          );
-          await persistExpectedCash(nextExpected);
-        }
-
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('global-sync-complete'));
-        }
-        alert('Transaksi berhasil di-void.');
-      } else {
-        alert('Anda sedang offline. Void hanya dapat dilakukan secara online.');
+      if (lastTransactionMeta?.paymentMethod === 'Cash' && activeShift) {
+        const nextExpected = Math.max(
+          activeShift.starting_cash,
+          currentShiftSummary.expectedCash - lastTransactionMeta.totalAmount
+        );
+        await persistExpectedCash(nextExpected);
       }
-    } catch (err) {
-      console.error('Failed to void transaction:', err);
-      alert('Gagal melakukan void transaksi.');
+
+      handleCloseReceipt();
+    } catch (err: any) {
+      setVoidError(err?.message || 'Gagal melakukan void transaksi.');
     } finally {
       setIsVoiding(false);
-      handleCloseReceipt();
     }
   };
 
@@ -1129,9 +1124,15 @@ export default function POSTerminalView({
         activeDiscount={activeDiscount}
         grandTotal={grandTotal}
         showVoidInput={showVoidInput}
-        setShowVoidInput={setShowVoidInput}
+        setShowVoidInput={(show) => {
+          setShowVoidInput(show);
+          if (!show) setVoidError('');
+        }}
         voidReason={voidReason}
         setVoidReason={setVoidReason}
+        voidPin={voidPin}
+        setVoidPin={setVoidPin}
+        voidError={voidError}
         handleVoidTransaction={handleVoidTransaction}
         isVoiding={isVoiding}
       />

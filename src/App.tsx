@@ -19,6 +19,7 @@ import {
   ShoppingBag,
   Calendar,
   Armchair,
+  Receipt,
   Menu,
   LayoutDashboard,
   Bookmark,
@@ -44,6 +45,8 @@ const CustomerDBView = lazy(() => import('./components/CustomerDBView'));
 const ServiceCatalogView = lazy(() => import('./components/ServiceCatalogView'));
 const AppointmentsView = lazy(() => import('./components/AppointmentsView'));
 const WalkinQueueView = lazy(() => import('./components/WalkinQueueView'));
+const TodayTransactionsView = lazy(() => import('./components/TodayTransactionsView'));
+const OwnerPinSettingsCard = lazy(() => import('./components/OwnerPinSettingsCard'));
 const UserManagementView = lazy(() => import('./components/UserManagementView'));
 const QueueInspector = lazy(() => import('./components/QueueInspector'));
 
@@ -1564,6 +1567,7 @@ export default function App() {
     switch(currentTab) {
       case 'dashboard': return 'Dashboard';
       case 'pos': return 'POS Terminal';
+      case 'history': return 'Riwayat Transaksi Hari Ini';
       case 'walkin': return 'Antrean Walk-in & Kursi';
       case 'customers': return 'Customer Database';
       case 'catalog': return 'Service Catalog';
@@ -1877,6 +1881,35 @@ export default function App() {
             </Suspense>
           )}
  
+          {currentTab === 'history' && (
+            userRole !== 'Terapis' ? (
+              <Suspense fallback={
+                <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
+                  <div className="w-8 h-8 border-4 border-[#0089CB] border-t-transparent rounded-full animate-spin mx-auto" />
+                  <p className="text-xs text-on-surface-variant font-semibold">Memuat Riwayat Transaksi...</p>
+                </div>
+              }>
+                <TodayTransactionsView
+                  treatments={treatments}
+                  therapists={therapists}
+                  customers={customers}
+                  activeShift={activeShift}
+                  isOnline={isOnline}
+                  userRole={userRole}
+                  onOpenSettings={() => setCurrentTab('settings')}
+                />
+              </Suspense>
+            ) : (
+              <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
+                <Lock className="w-12 h-12 text-brand-text mx-auto" />
+                <h3 className="text-base font-semibold text-ink">Riwayat Transaksi Terkunci</h3>
+                <p className="text-sm text-on-surface-variant leading-relaxed font-normal">
+                  Hanya peran <strong className="font-semibold">Owner/Manager</strong> atau <strong className="font-semibold">Kasir/Front Desk</strong> yang dapat melihat riwayat transaksi dan mencetak ulang nota.
+                </p>
+              </div>
+            )
+          )}
+
           {currentTab === 'walkin' && (
             <Suspense fallback={
               <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
@@ -1957,6 +1990,13 @@ export default function App() {
                 </h2>
                 <p className="text-xs font-medium text-ink-muted mt-1">Configure offline preferences, view local IndexedDB queues, and inspect Supabase trigger configurations.</p>
               </div>
+
+              {/* Keamanan Void — PIN Owner (khusus Owner/Manager) */}
+              {userRole === 'Owner/Manager' && (
+                <Suspense fallback={null}>
+                  <OwnerPinSettingsCard isOnline={isOnline} />
+                </Suspense>
+              )}
 
               {/* Network, Role and General System state card */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -2194,6 +2234,15 @@ export default function App() {
                 >
                   <LayoutDashboard className="w-4 h-4 text-brand-text" />
                   <span>Dashboard</span>
+                </button>
+              )}
+              {userRole !== 'Terapis' && (
+                <button 
+                  onClick={() => { setCurrentTab('history'); setIsMobileMenuOpen(false); }}
+                  className={`flex items-center gap-3 p-3.5 min-h-[52px] border rounded-2xl cursor-pointer ${currentTab === 'history' ? 'bg-brand-soft border-border-brand-soft text-ink-accent font-bold' : 'border-border text-ink-body hover:bg-surface-dim'}`}
+                >
+                  <Receipt className="w-4 h-4 text-brand-text" />
+                  <span>Riwayat Hari Ini</span>
                 </button>
               )}
               <button 

@@ -576,3 +576,13 @@ FOR EACH ROW EXECUTE FUNCTION fn_log_table_activity();
 CREATE TRIGGER trg_audit_walkin_queue
 AFTER INSERT OR UPDATE OR DELETE ON walkin_queue
 FOR EACH ROW EXECUTE FUNCTION fn_log_table_activity();
+
+-- Tabel keamanan PIN Owner untuk otorisasi void (akses hanya lewat RPC SECURITY DEFINER)
+CREATE TABLE store_security_settings (
+    id TEXT PRIMARY KEY DEFAULT 'default' CONSTRAINT chk_single_security_row CHECK (id = 'default'),
+    void_pin_hash TEXT NULL,
+    updated_by UUID NULL REFERENCES users(id) ON DELETE SET NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE store_security_settings ENABLE ROW LEVEL SECURITY;
