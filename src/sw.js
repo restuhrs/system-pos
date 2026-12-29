@@ -22,7 +22,9 @@ import {
   buildTherapistUpdatePayload,
   buildWalkinPayload,
   buildWalkinUpdatePayload,
-  buildAppointmentUpdatePayload
+  buildAppointmentUpdatePayload,
+  buildServicePayload,
+  buildServiceUpdatePayload
 } from './utils/transactionPayload';
 
 // Global SW Crash Telemetry — harus SETELAH import (ES module spec)
@@ -301,28 +303,36 @@ async function backgroundSyncFlush() {
         }
 
       } else if (mut.type === 'CREATE_SERVICE') {
-        // Upsert service baru ke tabel services
         response = await fetch(`${supabaseUrl}/rest/v1/services`, {
           method: 'POST',
           headers: {
             ...headers,
             'Prefer': 'resolution=merge-duplicates,return=representation'
           },
-          body: JSON.stringify({
-            id: mut.payload.id,
-            nama_layanan: mut.payload.nama_layanan,
-            kategori: mut.payload.kategori,
-            harga_jual: mut.payload.harga_jual,
-            description: mut.payload.description || null,
-            available_offline: Boolean(mut.payload.available_offline ?? true),
-            is_active: Boolean(mut.payload.is_active ?? true)
-          })
+          body: JSON.stringify(buildServicePayload(mut.payload))
         });
 
         if (!response.ok) {
           const errBody = await response.text().catch(() => response.statusText);
-          console.error(`Service Worker Sync: CREATE_SERVICE failed on Supabase REST API with status ${response.status}. Error details:`, errBody);
           throw new Error(`Service upsert failed [${response.status}]: ${errBody}`);
+        }
+
+      } else if (mut.type === 'UPDATE_SERVICE') {
+        response = await fetch(
+          `${supabaseUrl}/rest/v1/services?id=eq.${encodeURIComponent(mut.payload.id)}`,
+          {
+            method: 'PATCH',
+            headers: {
+              ...headers,
+              'Prefer': 'return=representation'
+            },
+            body: JSON.stringify(buildServiceUpdatePayload(mut.payload))
+          }
+        );
+
+        if (!response.ok) {
+          const errBody = await response.text().catch(() => response.statusText);
+          throw new Error(`Service update failed [${response.status}]: ${errBody}`);
         }
 
       } else if (mut.type === 'CREATE_TRANSACTION' || mut.type === 'UPDATE_TRANSACTION') {

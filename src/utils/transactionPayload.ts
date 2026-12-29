@@ -196,6 +196,66 @@ export function buildAppointmentUpdatePayload(updates: {
   const result: Record<string, unknown> = {};
   if (updates.status !== undefined) result.status = updates.status;
   if (updates.is_paid !== undefined) result.is_paid = Boolean(updates.is_paid);
-  if (updates.is_paid !== undefined) result.is_paid = Boolean(updates.is_paid);
+  return result;
+}
+
+export interface RawServicePayload {
+  id: string;
+  nama_layanan?: string;
+  kategori?: string;
+  harga_jual?: number;
+  duration_minutes?: number;
+  duration?: number;
+  item_type?: 'service' | 'product';
+  stock_qty?: number | null;
+  low_stock_threshold?: number;
+  description?: string | null;
+  available_offline?: boolean;
+  availableOffline?: boolean;
+  is_active?: boolean;
+}
+
+export function buildServicePayload(payload: RawServicePayload) {
+  const isProduct = payload.item_type === 'product';
+  const duration = Math.max(1, Math.floor(Number(payload.duration_minutes ?? payload.duration) || (isProduct ? 5 : 60)));
+  return {
+    id: payload.id,
+    nama_layanan: (payload.nama_layanan || '').trim(),
+    kategori: (payload.kategori || (isProduct ? 'Produk Ritel' : 'Hair Care')).trim(),
+    harga_jual: Math.max(1, Number(payload.harga_jual) || 0),
+    duration_minutes: duration,
+    item_type: isProduct ? 'product' : 'service',
+    stock_qty: isProduct ? Math.max(0, Math.floor(Number(payload.stock_qty ?? 0))) : null,
+    low_stock_threshold: Math.max(0, Math.floor(Number(payload.low_stock_threshold ?? 5))),
+    description: payload.description || null,
+    available_offline: Boolean(payload.available_offline ?? payload.availableOffline ?? true),
+    is_active: Boolean(payload.is_active ?? true),
+  };
+}
+
+export function buildServiceUpdatePayload(updates: Partial<RawServicePayload>) {
+  const result: Record<string, unknown> = {};
+  if (updates.nama_layanan !== undefined) result.nama_layanan = updates.nama_layanan.trim();
+  if (updates.kategori !== undefined) result.kategori = updates.kategori.trim();
+  if (updates.harga_jual !== undefined) result.harga_jual = Math.max(1, Number(updates.harga_jual) || 0);
+  if (updates.duration_minutes !== undefined || updates.duration !== undefined) {
+    result.duration_minutes = Math.max(1, Math.floor(Number(updates.duration_minutes ?? updates.duration) || 60));
+  }
+  if (updates.item_type !== undefined) {
+    const isProduct = updates.item_type === 'product';
+    result.item_type = isProduct ? 'product' : 'service';
+    if (!isProduct) result.stock_qty = null;
+  }
+  if (updates.stock_qty !== undefined) {
+    result.stock_qty = updates.stock_qty === null ? null : Math.max(0, Math.floor(Number(updates.stock_qty) || 0));
+  }
+  if (updates.low_stock_threshold !== undefined) {
+    result.low_stock_threshold = Math.max(0, Math.floor(Number(updates.low_stock_threshold) || 0));
+  }
+  if (updates.description !== undefined) result.description = updates.description || null;
+  if (updates.available_offline !== undefined || updates.availableOffline !== undefined) {
+    result.available_offline = Boolean(updates.available_offline ?? updates.availableOffline);
+  }
+  if (updates.is_active !== undefined) result.is_active = Boolean(updates.is_active);
   return result;
 }

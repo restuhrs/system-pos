@@ -41,7 +41,8 @@ interface POSTerminalViewProps {
     appointmentId?: string,
     appointmentAlreadySynced?: boolean,
     walkinId?: string,
-    walkinAlreadySynced?: boolean
+    walkinAlreadySynced?: boolean,
+    soldItems?: Array<{ service_id: string; quantity: number }>
   ) => void;
   customers: Customer[];
   isOnline: boolean;
@@ -539,9 +540,14 @@ export default function POSTerminalView({
   // Cart operations
   const addToCart = (treatment: Treatment) => {
     if (!treatment.availableOffline) return;
+    const isProduct = treatment.item_type === 'product';
+    const maxStock = isProduct ? Math.max(0, treatment.stock_qty ?? 0) : Infinity;
+    if (isProduct && maxStock <= 0) return;
+
     setCart((prev) => {
       const existing = prev.find((item) => item.treatment.id === treatment.id);
       if (existing) {
+        if (existing.quantity >= maxStock) return prev;
         return prev.map((item) =>
           item.treatment.id === treatment.id ? { ...item, quantity: item.quantity + 1 } : item
         );
@@ -879,7 +885,8 @@ export default function POSTerminalView({
       activeAppointmentId,
       appointmentSyncedOnline,
       activeWalkinId,
-      walkinSyncedOnline
+      walkinSyncedOnline,
+      cartItems.map((i) => ({ service_id: i.service_id, quantity: i.quantity }))
     );
     setLastTransactionMeta({
       id: tx.id,

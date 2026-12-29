@@ -98,7 +98,10 @@ export default function CartPanel({
   const canSeatWalkinNow = Boolean(
     primaryChosenBarberId && chairByBarberId.get(primaryChosenBarberId)?.status === 'Available'
   );
-  const showStartWalkinBtn = Boolean(onStartWalkin && !activeAppointmentId && !activeWalkinId);
+  const hasServiceInCart = cart.some((item) => item.treatment.item_type !== 'product');
+  const showStartWalkinBtn = Boolean(
+    onStartWalkin && !activeAppointmentId && !activeWalkinId && (cart.length === 0 || hasServiceInCart)
+  );
   const isStartWalkinDisabled = cart.length === 0 || hasScheduleConflict || hasPendingClose;
   const checkoutLabel = activeAppointmentId
     ? 'Bayar Booking & Print Struk'
@@ -198,7 +201,11 @@ export default function CartPanel({
                 </div>
               </div>
 
-              {onSelectBarber && barbers.length > 0 && (() => {
+              {item.treatment.item_type === 'product' ? (
+                <span className="inline-block text-[10px] font-bold px-2.5 py-1 rounded-lg bg-purple-soft text-purple-ink border border-purple-border">
+                  Produk Ritel · Stok {item.treatment.stock_qty ?? 0}
+                </span>
+              ) : onSelectBarber && barbers.length > 0 && (() => {
                 const itemDuration = Math.max(1, item.treatment.duration || 60) * Math.max(1, item.quantity || 1);
                 return (
                   <div className="relative">

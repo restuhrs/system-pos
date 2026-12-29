@@ -15,7 +15,9 @@ import {
   buildTherapistUpdatePayload,
   buildWalkinPayload,
   buildWalkinUpdatePayload,
-  buildAppointmentUpdatePayload
+  buildAppointmentUpdatePayload,
+  buildServicePayload,
+  buildServiceUpdatePayload
 } from './transactionPayload';
 
 function buildSyncResponse(ok, status, body) {
@@ -625,25 +627,22 @@ async function doFlushMutationQueue() {
       } else if (mut.type === 'CREATE_SERVICE') {
         const query = supabase
           .from('services')
-          .upsert({
-            id: mut.payload.id,
-            nama_layanan: mut.payload.nama_layanan,
-            kategori: mut.payload.kategori,
-            harga_jual: mut.payload.harga_jual,
-            description: mut.payload.description || null,
-            available_offline: Boolean(mut.payload.available_offline ?? true),
-            is_active: Boolean(mut.payload.is_active ?? true)
-          })
+          .upsert(buildServicePayload(mut.payload))
           .select();
         query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
         const { data, error, status } = await query;
 
-        response = {
-          ok: !error,
-          status: status,
-          json: async () => error ? error : data,
-          text: async () => JSON.stringify(error || data)
-        };
+        response = buildSyncResponse(!error, status, error || data);
+      } else if (mut.type === 'UPDATE_SERVICE') {
+        const query = supabase
+          .from('services')
+          .update(buildServiceUpdatePayload(mut.payload))
+          .eq('id', mut.payload.id)
+          .select();
+        query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
+        const { data, error, status } = await query;
+
+        response = buildSyncResponse(!error, status, error || data);
       } else if (mut.type === 'CREATE_APPOINTMENT') {
         const primaryServiceId = (mut.payload.service_id && mut.payload.service_id !== '00000000-0000-0000-0000-000000000000')
           ? mut.payload.service_id

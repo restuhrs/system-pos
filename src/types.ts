@@ -37,6 +37,9 @@ export interface Treatment {
   id: string;
   nama_layanan: string;
   kategori: string;
+  item_type?: 'service' | 'product';
+  stock_qty?: number | null;
+  low_stock_threshold?: number;
   harga_jual: number;
   duration?: number;      // maps to duration_minutes (audit fix — field to be added)
   description?: string | null;

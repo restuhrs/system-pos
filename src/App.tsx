@@ -79,7 +79,9 @@ import {
   buildTherapistPayload,
   buildTherapistUpdatePayload,
   buildWalkinPayload,
-  buildWalkinUpdatePayload
+  buildWalkinUpdatePayload,
+  buildServicePayload,
+  buildServiceUpdatePayload
 } from './utils/transactionPayload';
 import {
   checkWalkinChairConflict,
@@ -97,6 +99,9 @@ const mapServiceToTreatment = (service: any): Treatment => ({
   id: service?.id || '',
   nama_layanan: service?.nama_layanan || 'Unknown Service',
   kategori: service?.kategori || 'Uncategorized',
+  item_type: service?.item_type === 'product' ? 'product' : 'service',
+  stock_qty: service?.stock_qty === null || service?.stock_qty === undefined ? null : Number(service.stock_qty),
+  low_stock_threshold: Number(service?.low_stock_threshold ?? 5),
   harga_jual: Number(service?.harga_jual) || 0,
   duration: Number(service?.duration_minutes) || 60,
   description: service?.description || '',
@@ -982,15 +987,7 @@ export default function App() {
 
   // State modification callbacks
   const handleAddTreatment = async (treatment: Treatment) => {
-    const payload = {
-      id: treatment.id,
-      nama_layanan: treatment.nama_layanan,
-      kategori: treatment.kategori,
-      harga_jual: treatment.harga_jual,
-      description: treatment.description || null,
-      available_offline: Boolean(treatment.availableOffline ?? true),
-      is_active: Boolean(treatment.is_active ?? true)
-    };
+    const payload = buildServicePayload(treatment);
 
     if (isOnline) {
       try {
@@ -1012,7 +1009,7 @@ export default function App() {
           await tx.done;
 
           setServices(prev => [...prev, newSvc[0]]);
-          setNotifications(prev => [`Layanan baru "${treatment.nama_layanan}" disinkronkan ke Supabase.`, ...prev]);
+          setNotifications(prev => [`"${treatment.nama_layanan}" berhasil ditambahkan.`, ...prev]);
           setNotificationsCount(n => n + 1);
           return;
         }
@@ -1021,8 +1018,6 @@ export default function App() {
         throw err;
       }
     } else {
-      // 2. Jalur Offline Murni (Hanya dipicu jika jaringan benar-benar timeout/putus)
-      console.log("Aplikasi offline, memasukkan ke antrean IndexedDB...");
       try {
         await safeAddToQueue({ type: 'CREATE_SERVICE', payload });
 
@@ -1031,15 +1026,54 @@ export default function App() {
         await tx.objectStore('LOCAL_SERVICE_CACHE').put(payload);
         await tx.done;
 
-        // Masukkan data lokal temporer dengan flag pending ke UI
         setServices(prev => [...prev, { ...payload, isPending: true }]);
-        
-        setNotifications(prev => [`Layanan baru "${treatment.nama_layanan}" disimpan secara lokal (offline queue).`, ...prev]);
+        setNotifications(prev => [`"${treatment.nama_layanan}" disimpan di antrean lokal (offline).`, ...prev]);
         setNotificationsCount(n => n + 1);
       } catch (err: any) {
         console.error("Failed to save offline service:", err);
         throw err;
       }
+    }
+  };
+
+  const handleUpdateTreatment = async (treatment: Treatment) => {
+    const updates = buildServiceUpdatePayload(treatment);
+    const mergedRow = { ...buildServicePayload(treatment), ...updates };
+
+    if (isOnline) {
+      try {
+        const { supabase } = await import('./lib/supabaseClient');
+        const { data: updatedRows, error } = await supabase
+          .from('services')
+          .update(updates)
+          .eq('id', treatment.id)
+          .select();
+        if (error) throw new Error(error.message);
+
+        const savedRow = updatedRows?.[0] || mergedRow;
+        const db = await openSecureDB();
+        const tx = db.transaction('LOCAL_SERVICE_CACHE', 'readwrite');
+        await tx.objectStore('LOCAL_SERVICE_CACHE').put(savedRow);
+        await tx.done;
+
+        setServices(prev => prev.map(s => s.id === treatment.id ? savedRow : s));
+        setNotifications(prev => [`Perubahan "${treatment.nama_layanan}" tersimpan.`, ...prev]);
+        setNotificationsCount(n => n + 1);
+        return;
+      } catch (err: any) {
+        console.error("Failed to update service on Supabase:", err);
+        throw err;
+      }
+    } else {
+      await safeAddToQueue({ type: 'UPDATE_SERVICE', payload: { id: treatment.id, ...updates } });
+      const db = await openSecureDB();
+      const tx = db.transaction('LOCAL_SERVICE_CACHE', 'readwrite');
+      await tx.objectStore('LOCAL_SERVICE_CACHE').put(mergedRow);
+      await tx.done;
+
+      setServices(prev => prev.map(s => s.id === treatment.id ? { ...s, ...mergedRow, isPending: true } : s));
+      setNotifications(prev => [`Perubahan "${treatment.nama_layanan}" disimpan lokal (offline).`, ...prev]);
+      setNotificationsCount(n => n + 1);
     }
   };
 
@@ -1343,8 +1377,25 @@ export default function App() {
     appointmentId?: string,
     appointmentAlreadySynced?: boolean,
     walkinId?: string,
-    walkinAlreadySynced?: boolean
+    walkinAlreadySynced?: boolean,
+    soldItems?: Array<{ service_id: string; quantity: number }>
   ) => {
+    if (Array.isArray(soldItems) && soldItems.length > 0) {
+      const soldQtyMap = new Map<string, number>();
+      for (const item of soldItems) {
+        soldQtyMap.set(item.service_id, (soldQtyMap.get(item.service_id) || 0) + Math.max(1, item.quantity));
+      }
+      setServices((prev) =>
+        prev.map((svc) => {
+          const soldQty = soldQtyMap.get(svc.id);
+          if (!soldQty || svc.item_type !== 'product' || svc.stock_qty === null || svc.stock_qty === undefined) {
+            return svc;
+          }
+          return { ...svc, stock_qty: Math.max(0, Number(svc.stock_qty) - soldQty) };
+        })
+      );
+    }
+
     if (isOnline) {
       if (updatedCustomersList) {
         setCustomers(updatedCustomersList);
@@ -1991,6 +2042,7 @@ export default function App() {
               <ServiceCatalogView 
                 treatments={treatments} 
                 onAddTreatment={handleAddTreatment} 
+                onUpdateTreatment={handleUpdateTreatment}
                 onDeleteTreatment={handleDeleteTreatment} 
                 userRole={userRole}
               />
@@ -2060,7 +2112,7 @@ export default function App() {
                 appointments={appointments} 
                 walkinEntries={walkinQueue}
                 customers={customers}
-                treatments={treatments}
+                treatments={treatments.filter(t => t.item_type !== 'product')}
                 therapistList={therapists}
                 onAddAppointment={handleAddAppointment}
                 onSettleAppointment={handleSettleAppointment}
