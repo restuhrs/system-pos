@@ -13,6 +13,7 @@ import {
 } from '../utils/posCalculations';
 import { buildTransactionHeader, buildTransactionItemRows } from '../utils/transactionPayload';
 import { voidTransactionWithOwnerPin } from '../utils/transactionHistory';
+import { sanitizeInitialWhatsappPhone } from '../utils/whatsappReceipt';
 import {
   evaluatePosCartSchedule,
   formatQueueCode,
@@ -741,7 +742,9 @@ export default function POSTerminalView({
     const finalCustomerName = CHECKOUT_V2_ENABLED
       ? null
       : (createdPrepaidWalkin?.customer_name || activeCustomer.name);
-    const finalCustomerPhone = CHECKOUT_V2_ENABLED ? null : null;
+    const finalCustomerPhone = CHECKOUT_V2_ENABLED
+      ? null
+      : (sanitizeInitialWhatsappPhone(activeCustomer.phone) || null);
 
     const tx: OfflineTransaction = {
       id: txId,
@@ -1034,6 +1037,27 @@ export default function POSTerminalView({
       }
     } catch (err) {
       console.warn('Error saving cash_received:', err);
+    }
+  };
+
+  const handleSaveCustomerPhone = async (phone: string) => {
+    const cleanPhone = phone.trim();
+    if (!lastTransactionId || !isOnline || !cleanPhone) return;
+    try {
+      const { supabase } = await import('../lib/supabaseClient');
+      const { error } = await supabase
+        .from('transactions')
+        .update({ customer_phone: cleanPhone })
+        .eq('id', lastTransactionId);
+      if (error) {
+        console.warn('Failed to save customer_phone:', error);
+        return;
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('global-sync-complete'));
+      }
+    } catch (err) {
+      console.warn('Error saving customer_phone:', err);
     }
   };
 
@@ -1353,6 +1377,7 @@ export default function POSTerminalView({
         activeDiscount={activeDiscount}
         grandTotal={grandTotal}
         onSaveCashReceived={handleSaveCashReceived}
+        onSaveCustomerPhone={handleSaveCustomerPhone}
         showVoidInput={showVoidInput}
         setShowVoidInput={(show) => {
           setShowVoidInput(show);

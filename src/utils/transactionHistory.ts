@@ -2,6 +2,7 @@ import { CartItem, Customer, Discount, Therapist, Treatment } from '../types';
 import { formatReceiptNumber } from './posCalculations';
 import { getTodayJakartaDateKey } from './walkinQueue';
 import { loadActiveShift, saveActiveShift } from './storageEngine';
+import { sanitizeInitialWhatsappPhone } from './whatsappReceipt';
 
 export type HistoryPaymentMethod = 'Cash' | 'QRIS' | 'Bank Transfer';
 export type TransactionSource = 'Booking' | 'Walk-in';
@@ -27,6 +28,7 @@ export interface TodayTransactionRecord {
   subtotal: number;
   customer_id: string | null;
   customer_name: string;
+  customer_phone: string | null;
   appointment_id: string | null;
   walkin_id: string | null;
   source: TransactionSource;
@@ -126,6 +128,10 @@ export function normalizeTodayTransactions(
       subtotal,
       customer_id: row.customer_id || null,
       customer_name: customerName,
+      customer_phone:
+        sanitizeInitialWhatsappPhone(row.customer_phone) ||
+        sanitizeInitialWhatsappPhone(customer?.phone) ||
+        null,
       appointment_id: appointmentId,
       walkin_id: walkinId,
       source,
@@ -206,7 +212,7 @@ export function buildReceiptDataFromHistory(record: TodayTransactionRecord): {
   const activeCustomer: Customer = {
     id: record.customer_id || '00000000-0000-0000-0000-000000000000',
     name: record.customer_name,
-    phone: '',
+    phone: record.customer_phone || '',
     totalVisits: 0,
     tier: 'Silver',
   };
@@ -241,6 +247,7 @@ export async function fetchTodayTransactionRowsFromSupabase(): Promise<any[]> {
       discount_amount,
       customer_id,
       customer_name,
+      customer_phone,
       appointment_id,
       walkin_id,
       shift_id,

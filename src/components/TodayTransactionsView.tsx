@@ -3,6 +3,7 @@ import {
   AlertCircle,
   Clock,
   Lock,
+  MessageCircle,
   Printer,
   Receipt,
   RefreshCw,
@@ -61,6 +62,7 @@ export default function TodayTransactionsView({
 
   // State modal cetak ulang nota (simpan ID saja agar selalu sinkron dengan records)
   const [reprintId, setReprintId] = useState<string | null>(null);
+  const [reprintShowWhatsapp, setReprintShowWhatsapp] = useState(false);
   const [showReceiptVoidInput, setShowReceiptVoidInput] = useState(false);
 
   // State modal void langsung dari daftar
@@ -211,6 +213,25 @@ export default function TodayTransactionsView({
       setVoidError(err?.message || 'Gagal melakukan void transaksi.');
     } finally {
       setIsVoiding(false);
+    }
+  };
+
+  const handleSaveReprintPhone = async (phone: string) => {
+    const cleanPhone = phone.trim();
+    if (!reprintId || !isOnline || !cleanPhone) return;
+    try {
+      const { supabase } = await import('../lib/supabaseClient');
+      const { error } = await supabase
+        .from('transactions')
+        .update({ customer_phone: cleanPhone })
+        .eq('id', reprintId);
+      if (!error) {
+        setRawRows((prev) =>
+          prev.map((row) => (row.id === reprintId ? { ...row, customer_phone: cleanPhone } : row))
+        );
+      }
+    } catch (err) {
+      console.warn('Failed to save reprint customer_phone:', err);
     }
   };
 
@@ -468,12 +489,26 @@ export default function TodayTransactionsView({
                     type="button"
                     onClick={() => {
                       resetVoidState();
+                      setReprintShowWhatsapp(false);
                       setReprintId(tx.id);
                     }}
                     className="flex-1 sm:flex-none min-h-[48px] px-4 rounded-xl bg-[#0089CB] hover:bg-[#0C3B54] text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <Printer className="w-4 h-4 shrink-0" />
                     Cetak Ulang Nota
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetVoidState();
+                      setReprintShowWhatsapp(true);
+                      setReprintId(tx.id);
+                    }}
+                    className="flex-1 sm:flex-none min-h-[48px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4 shrink-0" />
+                    Kirim WA
                   </button>
 
                   {!isVoided && (
@@ -606,6 +641,7 @@ export default function TodayTransactionsView({
           isOpen={true}
           onClose={() => {
             setReprintId(null);
+            setReprintShowWhatsapp(false);
             resetVoidState();
           }}
           transactionId={reprintRecord.id}
@@ -628,6 +664,8 @@ export default function TodayTransactionsView({
           activeDiscount={reprintData.activeDiscount}
           grandTotal={reprintRecord.total_amount}
           savedCashReceived={reprintRecord.cash_received}
+          onSaveCustomerPhone={handleSaveReprintPhone}
+          defaultShowWhatsapp={reprintShowWhatsapp}
           showVoidInput={showReceiptVoidInput}
           setShowVoidInput={(show) => {
             setShowReceiptVoidInput(show);

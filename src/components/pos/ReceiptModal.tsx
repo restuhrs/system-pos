@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle, FileText, Phone, Instagram, MapPin, Sparkle, Heart, Wallet, RotateCcw, Lock } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle, Copy, FileText, Phone, Instagram, MapPin, MessageCircle, Send, Sparkle, Heart, Wallet, RotateCcw, Lock } from 'lucide-react';
 import { CartItem, Customer, Discount, CashShift } from '../../types';
 import {
   calculateReceiptPayment,
@@ -7,6 +7,13 @@ import {
   getPaymentMethodLabel,
 } from '../../utils/posCalculations';
 import { isValidOwnerPin, sanitizeOwnerPinInput } from '../../utils/transactionHistory';
+import {
+  buildWhatsappShareUrl,
+  formatWhatsappReceiptText,
+  normalizeWhatsappPhone,
+  sanitizeInitialWhatsappPhone,
+  sanitizeWhatsappPhoneInput,
+} from '../../utils/whatsappReceipt';
 import goatLogo from '../../assets/goat-logo.jpeg';
 
 interface ReceiptModalProps {
@@ -33,6 +40,8 @@ interface ReceiptModalProps {
   grandTotal: number;
   savedCashReceived?: number | null;
   onSaveCashReceived?: (cashReceived: number) => Promise<void> | void;
+  onSaveCustomerPhone?: (phone: string) => Promise<void> | void;
+  defaultShowWhatsapp?: boolean;
   showVoidInput: boolean;
   setShowVoidInput: (show: boolean) => void;
   voidReason: string;
@@ -68,6 +77,8 @@ export default function ReceiptModal({
   grandTotal,
   savedCashReceived = null,
   onSaveCashReceived,
+  onSaveCustomerPhone,
+  defaultShowWhatsapp = false,
   showVoidInput,
   setShowVoidInput,
   voidReason,
@@ -79,14 +90,21 @@ export default function ReceiptModal({
   isVoiding,
 }: ReceiptModalProps) {
   const [customCashPaid, setCustomCashPaid] = useState<string>('');
+  const [showWhatsappPanel, setShowWhatsappPanel] = useState<boolean>(defaultShowWhatsapp);
+  const [whatsappPhone, setWhatsappPhone] = useState<string>('');
+  const [copiedReceipt, setCopiedReceipt] = useState<boolean>(false);
   const lastSavedCashRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (isOpen) {
+      const initialPhone = sanitizeInitialWhatsappPhone(activeCustomer.phone);
       setCustomCashPaid('');
+      setWhatsappPhone(initialPhone);
+      setShowWhatsappPanel(defaultShowWhatsapp || Boolean(initialPhone));
+      setCopiedReceipt(false);
       lastSavedCashRef.current = null;
     }
-  }, [isOpen, transactionId]);
+  }, [isOpen, transactionId, activeCustomer.phone, defaultShowWhatsapp]);
 
   const receiptTimestamp = useMemo(
     () => (receiptCreatedAt ? new Date(receiptCreatedAt) : new Date()),
@@ -137,6 +155,48 @@ export default function ReceiptModal({
   const handlePrintClick = async () => {
     await persistCashReceivedIfNeeded();
     window.print();
+  };
+
+  const trimmedWhatsappPhone = whatsappPhone.trim();
+  const normalizedWhatsappPhone = normalizeWhatsappPhone(trimmedWhatsappPhone);
+  const isWhatsappPhoneInvalid = trimmedWhatsappPhone.length > 0 && !normalizedWhatsappPhone;
+
+  const whatsappReceiptText = formatWhatsappReceiptText({
+    receiptNumber,
+    formattedDate,
+    formattedTime,
+    kasirName,
+    customerName: currentCustomerName,
+    paymentMethod,
+    cart,
+    subtotal,
+    discountAmount,
+    activeDiscount,
+    grandTotal,
+    cashPaid,
+    changeAmount: isInsufficient ? 0 : changeAmount,
+    isReprint,
+    isVoided,
+  });
+
+  const handleSendWhatsapp = async () => {
+    if (isPrintBlocked || !normalizedWhatsappPhone) return;
+    await persistCashReceivedIfNeeded();
+    if (onSaveCustomerPhone && normalizedWhatsappPhone !== normalizeWhatsappPhone(activeCustomer.phone)) {
+      await onSaveCustomerPhone(trimmedWhatsappPhone);
+    }
+    const shareUrl = buildWhatsappShareUrl(normalizedWhatsappPhone, whatsappReceiptText);
+    window.open(shareUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleCopyWhatsappText = async () => {
+    try {
+      await navigator.clipboard.writeText(whatsappReceiptText);
+      setCopiedReceipt(true);
+      window.setTimeout(() => setCopiedReceipt(false), 2000);
+    } catch {
+      // Abaikan jika clipboard diblokir browser
+    }
   };
 
   const handleCloseClick = async () => {
@@ -422,6 +482,83 @@ export default function ReceiptModal({
             <FileText className="w-4 h-4" />
             Cetak Struk Thermal
           </button>
+
+          {!showWhatsappPanel ? (
+            <button
+              type="button"
+              onClick={() => setShowWhatsappPanel(true)}
+              className="w-full min-h-[48px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold uppercase tracking-wider text-xs py-3 rounded-xl shadow-premium-sm cursor-pointer flex justify-center items-center gap-2 transition-all duration-150"
+            >
+              <MessageCircle className="w-4 h-4" />
+              Kirim Struk ke WhatsApp
+            </button>
+          ) : (
+            <div className="bg-surface-dim border border-border rounded-2xl p-3.5 space-y-2.5 text-left">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-ink-body flex items-center gap-1.5">
+                  <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
+                  Kirim Struk via WhatsApp
+                </label>
+                {normalizedWhatsappPhone && (
+                  <span className="text-[10px] font-mono font-bold text-emerald-600">
+                    +{normalizedWhatsappPhone}
+                  </span>
+                )}
+              </div>
+
+              <input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={15}
+                value={whatsappPhone}
+                onChange={(e) => setWhatsappPhone(sanitizeWhatsappPhoneInput(e.target.value))}
+                placeholder="081234567890"
+                className={`w-full min-h-[48px] text-xs px-3.5 py-2.5 rounded-xl border bg-surface focus:outline-none text-ink font-mono font-semibold ${
+                  isWhatsappPhoneInvalid
+                    ? 'border-[#C85C5C] focus:border-[#C85C5C]'
+                    : 'border-border focus:border-emerald-600'
+                }`}
+              />
+
+              {isWhatsappPhoneInvalid && (
+                <p className="text-[10px] font-semibold text-[#C85C5C] flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  Wajib nomor Indonesia diawali 08 (10–14 digit angka, cth: 081234567890).
+                </p>
+              )}
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={handleSendWhatsapp}
+                  disabled={isPrintBlocked || !normalizedWhatsappPhone}
+                  className="flex-1 min-h-[48px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold uppercase tracking-wider text-[11px] px-3 rounded-xl shadow-premium-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  Kirim WA
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyWhatsappText}
+                  className="min-h-[48px] px-3.5 bg-surface hover:bg-surface-hover border border-border text-ink-body font-bold uppercase tracking-wider text-[11px] rounded-xl cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
+                  title="Salin teks nota"
+                >
+                  {copiedReceipt ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      Tersalin
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      Salin
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
 
           <button
             onClick={handleCloseClick}
