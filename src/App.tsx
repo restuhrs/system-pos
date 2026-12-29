@@ -21,6 +21,7 @@ import {
   Armchair,
   Receipt,
   Wallet,
+  FileSpreadsheet,
   Menu,
   PanelLeft,
   LayoutDashboard,
@@ -49,6 +50,7 @@ const AppointmentsView = lazy(() => import('./components/AppointmentsView'));
 const WalkinQueueView = lazy(() => import('./components/WalkinQueueView'));
 const TodayTransactionsView = lazy(() => import('./components/TodayTransactionsView'));
 const TipsAndPettyCashView = lazy(() => import('./components/TipsAndPettyCashView'));
+const ReportsAndShiftsView = lazy(() => import('./components/ReportsAndShiftsView'));
 const OwnerPinSettingsCard = lazy(() => import('./components/OwnerPinSettingsCard'));
 const UserManagementView = lazy(() => import('./components/UserManagementView'));
 const QueueInspector = lazy(() => import('./components/QueueInspector'));
@@ -2145,6 +2147,7 @@ export default function App() {
                   barberTips={barberTips}
                   pettyCashExpenses={pettyCashExpenses}
                   onOpenLedger={() => setCurrentTab('ledger')}
+                  onOpenReports={() => setCurrentTab('reports')}
                 />
               </Suspense>
             ) : (
@@ -2230,6 +2233,32 @@ export default function App() {
             </Suspense>
           )}
  
+          {currentTab === 'reports' && (
+            userRole === 'Owner/Manager' ? (
+              <Suspense fallback={
+                <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
+                  <div className="w-8 h-8 border-4 border-[#0089CB] border-t-transparent rounded-full animate-spin mx-auto" />
+                  <p className="text-xs text-on-surface-variant font-semibold">Memuat Laporan &amp; Rekap Shift...</p>
+                </div>
+              }>
+                <ReportsAndShiftsView
+                  treatments={treatments}
+                  therapists={therapists}
+                  customers={customers}
+                  isOnline={isOnline}
+                />
+              </Suspense>
+            ) : (
+              <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
+                <Lock className="w-12 h-12 text-brand-text mx-auto" />
+                <h3 className="text-base font-semibold text-ink">Akses Laporan Dibatasi</h3>
+                <p className="text-sm text-on-surface-variant leading-relaxed font-normal">
+                  Menu Laporan &amp; Rekap Shift Lama hanya dapat diakses oleh <strong className="font-semibold">Owner/Manager</strong>.
+                </p>
+              </div>
+            )
+          )}
+
           {currentTab === 'ledger' && (
             userRole !== 'Terapis' ? (
               <Suspense fallback={
@@ -2636,6 +2665,15 @@ export default function App() {
                 >
                   <Wallet className="w-4 h-4 text-brand-text" />
                   <span>Tip &amp; Kas Keluar</span>
+                </button>
+              )}
+              {userRole === 'Owner/Manager' && (
+                <button 
+                  onClick={() => { setCurrentTab('reports'); setIsMobileMenuOpen(false); }}
+                  className={`flex items-center gap-3 p-3.5 min-h-[52px] border rounded-2xl cursor-pointer ${currentTab === 'reports' ? 'bg-brand-soft border-border-brand-soft text-ink-accent font-bold' : 'border-border text-ink-body hover:bg-surface-dim'}`}
+                >
+                  <FileSpreadsheet className="w-4 h-4 text-brand-text" />
+                  <span>Laporan &amp; Shift</span>
                 </button>
               )}
               <button 

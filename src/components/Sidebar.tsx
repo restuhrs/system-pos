@@ -6,6 +6,7 @@ import {
   Armchair,
   Receipt,
   Wallet,
+  FileSpreadsheet,
   Settings,
   Plus,
   User,
@@ -47,6 +48,7 @@ export default function Sidebar({
     ...(userRole !== 'Terapis' ? [{ id: 'pos', label: 'Terminal POS', icon: ShoppingBag }] : []),
     ...(userRole !== 'Terapis' ? [{ id: 'history', label: 'Riwayat Hari Ini', icon: Receipt }] : []),
     ...(userRole !== 'Terapis' ? [{ id: 'ledger', label: 'Tip & Kas Keluar', icon: Wallet }] : []),
+    ...(userRole === 'Owner/Manager' ? [{ id: 'reports', label: 'Laporan & Shift', icon: FileSpreadsheet }] : []),
     { id: 'walkin', label: 'Papan Kursi & Antrean', icon: Armchair },
     { id: 'customers', label: 'Basis Data Pelanggan', icon: Users },
     { id: 'catalog', label: 'Katalog Layanan', icon: Bookmark },
@@ -172,10 +174,10 @@ export default function Sidebar({
             if (isOverlayDrawer) onCloseDrawer();
             onLogout();
           }}
-          className="w-full min-h-[48px] text-[11px] font-semibold tracking-wide text-ink-muted flex items-center gap-2 hover:text-ink-accent hover:bg-surface-dim rounded-xl px-2.5 cursor-pointer transition-colors group"
+          className="w-full min-h-[48px] text-[11px] font-semibold tracking-wide text-ink-muted flex items-center gap-2 hover:text-danger-ink hover:bg-surface-dim rounded-xl px-2.5 cursor-pointer transition-colors group"
         >
           <LogOut className="w-3.5 h-3.5 group-hover:text-brand-text transition-colors" />
-          Sistem Keluar
+          Logout
         </button>
       </div>
     </>

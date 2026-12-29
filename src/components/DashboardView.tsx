@@ -26,6 +26,7 @@ import {
   Scissors
 } from 'lucide-react';
 import CloseShiftModal from './CloseShiftModal';
+import Pagination, { paginateItems } from './Pagination';
 import { BarberTip, PettyCashExpense, Therapist } from '../types';
 import { summarizeBarberTips, summarizePettyCash } from '../utils/cashLedger';
 import {
@@ -94,6 +95,7 @@ interface DashboardViewProps {
   barberTips?: BarberTip[];
   pettyCashExpenses?: PettyCashExpense[];
   onOpenLedger?: () => void;
+  onOpenReports?: () => void;
 }
 
 function getISOWeekString(dateStr: string): string {
@@ -160,7 +162,8 @@ export default function DashboardView({
   offlineQueue = [],
   barberTips = [],
   pettyCashExpenses = [],
-  onOpenLedger
+  onOpenLedger,
+  onOpenReports
 }: DashboardViewProps) {
   const {
     finalRevenueSeries = [],
@@ -187,10 +190,16 @@ export default function DashboardView({
   const [isSystemDiagnosticsOpen, setIsSystemDiagnosticsOpen] = useState(false);
   const [timeScale, setTimeScale] = useState<'keseluruhan' | 'harian' | 'mingguan' | 'bulanan' | 'tahunan'>('keseluruhan');
   const [commissionPeriod, setCommissionPeriod] = useState<CommissionPeriod>('today');
+  const [commissionPage, setCommissionPage] = useState(1);
 
   const commissionReport = useMemo(
     () => selectBarberCommissionReport(therapists, commissionTxs, offlineQueue, commissionPeriod),
     [therapists, commissionTxs, offlineQueue, commissionPeriod]
+  );
+
+  const paginatedCommission = useMemo(
+    () => paginateItems(commissionReport.rows, commissionPage, 10),
+    [commissionReport.rows, commissionPage]
   );
 
   // 1. Generate scale dataset dynamically based on selected timeScale using actual transaction data
@@ -874,7 +883,10 @@ export default function DashboardView({
                 <button
                   key={opt.key}
                   type="button"
-                  onClick={() => setCommissionPeriod(opt.key)}
+                  onClick={() => {
+                    setCommissionPeriod(opt.key);
+                    setCommissionPage(1);
+                  }}
                   className={`text-[10px] font-bold px-3.5 min-h-[48px] rounded-lg transition-all uppercase tracking-wider cursor-pointer whitespace-nowrap ${
                     commissionPeriod === opt.key
                       ? 'bg-[#0089CB] text-white shadow-[0_2px_8px_rgba(15,23,42,0.14)]'
@@ -918,8 +930,8 @@ export default function DashboardView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60 text-xs">
-                {commissionReport.rows.length > 0 ? (
-                  commissionReport.rows.map((row) => (
+                {paginatedCommission.items.length > 0 ? (
+                  paginatedCommission.items.map((row) => (
                     <tr key={row.therapistId} className="hover:bg-surface-dim/20 transition-colors">
                       <td className="py-3.5 px-4 font-bold text-ink">{row.therapistName}</td>
                       <td className="py-3.5 px-4 text-center font-mono font-bold text-ink-accent">
@@ -947,6 +959,14 @@ export default function DashboardView({
             </table>
           </div>
 
+          <Pagination
+            currentPage={paginatedCommission.currentPage}
+            totalItems={commissionReport.rows.length}
+            pageSize={10}
+            onPageChange={setCommissionPage}
+            itemLabel="kapster"
+          />
+
           {commissionReport.unassignedServices > 0 && (
             <p className="text-[11px] text-ink-muted font-medium">
               Catatan: terdapat {commissionReport.unassignedServices} layanan pada periode ini tanpa kapster (komisi Rp 0).
@@ -968,15 +988,26 @@ export default function DashboardView({
                   Terpisah dari omset penjualan agar pembukuan tip dan petty cash tetap transparan.
                 </p>
               </div>
-              {onOpenLedger && (
-                <button
-                  type="button"
-                  onClick={onOpenLedger}
-                  className="min-h-[44px] px-4 rounded-xl bg-brand-soft hover:bg-[#0089CB] text-ink-accent hover:text-white border border-border-brand-soft text-xs font-bold cursor-pointer transition-colors self-start sm:self-auto"
-                >
-                  Kelola Tip &amp; Kas Keluar
-                </button>
-              )}
+              <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+                {onOpenReports && (
+                  <button
+                    type="button"
+                    onClick={onOpenReports}
+                    className="min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition-colors"
+                  >
+                    Unduh Laporan &amp; Rekap Shift
+                  </button>
+                )}
+                {onOpenLedger && (
+                  <button
+                    type="button"
+                    onClick={onOpenLedger}
+                    className="min-h-[44px] px-4 rounded-xl bg-brand-soft hover:bg-[#0089CB] text-ink-accent hover:text-white border border-border-brand-soft text-xs font-bold cursor-pointer transition-colors"
+                  >
+                    Kelola Tip &amp; Kas Keluar
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
