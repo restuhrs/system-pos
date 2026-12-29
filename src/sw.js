@@ -358,12 +358,25 @@ async function backgroundSyncFlush() {
           body: JSON.stringify(txBody)
         });
 
-        if (!response.ok) {
-          const errBody = await response.text().catch(() => response.statusText);
-          throw new Error(`Transaction upsert failed [${response.status}]: ${errBody}`);
+        // Jika gagal FK walkin_id (23503), coba ulang tanpa walkin_id agar transaksi tetap tersimpan
+        if (!response.ok && txBody.walkin_id) {
+          const errPreview = await response.clone().text().catch(() => '');
+          if (errPreview.includes('transactions_walkin_id_fkey')) {
+            txBody.walkin_id = null;
+            response = await fetch(txEndpoint, {
+              method: 'POST',
+              headers: {
+                ...headers,
+                'Prefer': isCreateWithItems
+                  ? 'resolution=ignore-duplicates,return=representation'
+                  : 'resolution=merge-duplicates,return=representation'
+              },
+              body: JSON.stringify(txBody)
+            });
+          }
         }
 
-        if (isCreateWithItems) {
+        if (response.ok && isCreateWithItems) {
           const insertedRows = await response.json().catch(() => []);
           const encodedTxId = encodeURIComponent(mut.payload.id);
           let shouldInsertItems = Array.isArray(insertedRows) && insertedRows.length > 0;
@@ -509,12 +522,31 @@ async function backgroundSyncFlush() {
           successCount++;
           console.log(`Service Worker Sync: Successfully synced mutation #${mut.queueId}`);
         } else if (response.status === 409) {
-          // Conflict: data sudah ada — anggap sukses, quarantine dari queue
-          console.warn(`Service Worker Sync: 409 Conflict for mutation #${mut.queueId}. Quarantining.`);
-          const conflictTx = db.transaction('OFFLINE_MUTATION_QUEUE', 'readwrite');
-          await conflictTx.objectStore('OFFLINE_MUTATION_QUEUE').delete(mut.queueId);
-          await conflictTx.done;
-          successCount++;
+          const conflictText = await response.text().catch(() => response.statusText);
+          let conflictCode = '';
+          try {
+            conflictCode = JSON.parse(conflictText).code || '';
+          } catch (e) {}
+
+          if (conflictCode === '23505' || conflictText.toLowerCase().includes('duplicate key')) {
+            console.warn(`Service Worker Sync: 409 Duplicate for mutation #${mut.queueId}. Clearing from queue.`);
+            const conflictTx = db.transaction('OFFLINE_MUTATION_QUEUE', 'readwrite');
+            await conflictTx.objectStore('OFFLINE_MUTATION_QUEUE').delete(mut.queueId);
+            await conflictTx.done;
+            successCount++;
+          } else {
+            console.warn(`Service Worker Sync: 409 Non-transient (${conflictCode}) for mutation #${mut.queueId}. Isolating.`);
+            const quarantineTx = db.transaction(['QUARANTINED_MUTATIONS', 'OFFLINE_MUTATION_QUEUE'], 'readwrite');
+            await quarantineTx.objectStore('QUARANTINED_MUTATIONS').put({
+              ...mut,
+              quarantinedAt: new Date().toISOString(),
+              errorLog: conflictText
+            });
+            await quarantineTx.objectStore('OFFLINE_MUTATION_QUEUE').delete(mut.queueId);
+            await quarantineTx.done;
+            failCount++;
+            lastErrorMsg = `SW Server sync error 409: ${conflictText}`;
+          }
         } else {
           const errorText = await response.text().catch(() => response.statusText);
           failCount++;

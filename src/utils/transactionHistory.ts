@@ -22,6 +22,7 @@ export interface TodayTransactionRecord {
   status: 'Done' | 'Voided';
   payment_method: HistoryPaymentMethod;
   total_amount: number;
+  cash_received: number | null;
   discount_amount: number;
   subtotal: number;
   customer_id: string | null;
@@ -117,6 +118,10 @@ export function normalizeTodayTransactions(
       status: row.status === 'Voided' ? 'Voided' : 'Done',
       payment_method: (row.payment_method || 'Cash') as HistoryPaymentMethod,
       total_amount: totalAmount,
+      cash_received:
+        row.cash_received === null || row.cash_received === undefined
+          ? null
+          : Math.max(0, Number(row.cash_received) || 0),
       discount_amount: discountAmount,
       subtotal,
       customer_id: row.customer_id || null,
@@ -232,6 +237,7 @@ export async function fetchTodayTransactionRowsFromSupabase(): Promise<any[]> {
       status,
       payment_method,
       total_amount,
+      cash_received,
       discount_amount,
       customer_id,
       customer_name,

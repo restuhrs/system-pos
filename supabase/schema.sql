@@ -168,6 +168,7 @@ CREATE TABLE transactions (
     voided_at TIMESTAMPTZ,
     void_reason TEXT,
     total_amount NUMERIC(12,2) NOT NULL DEFAULT 0.00,
+    cash_received NUMERIC(12,2) NULL CONSTRAINT chk_transactions_cash_received_non_negative CHECK (cash_received IS NULL OR cash_received >= 0),
     shift_id UUID REFERENCES cash_shifts(id) ON DELETE RESTRICT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     synchronized_at TIMESTAMPTZ NULL

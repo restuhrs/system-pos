@@ -26,6 +26,7 @@ export interface RawTransactionPayload {
   offline_media?: string | null;
   status?: string;
   total_amount: number;
+  cash_received?: number | null;
   shift_id?: string | null;
   created_at: string;
   cart?: RawTransactionItem[];
@@ -62,6 +63,7 @@ export function buildTransactionHeader(
     offline_media: payload.offline_media || null,
     status: options.status ?? payload.status ?? 'Done',
     total_amount: payload.total_amount,
+    cash_received: payload.cash_received ?? null,
     shift_id: payload.shift_id || null,
     created_at: payload.created_at,
   };

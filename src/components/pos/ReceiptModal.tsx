@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle, FileText, Phone, Instagram, MapPin, Sparkle, Heart, Wallet, RotateCcw, Lock } from 'lucide-react';
 import { CartItem, Customer, Discount, CashShift } from '../../types';
 import {
@@ -31,6 +31,8 @@ interface ReceiptModalProps {
   discountAmount: number;
   activeDiscount: Discount | null;
   grandTotal: number;
+  savedCashReceived?: number | null;
+  onSaveCashReceived?: (cashReceived: number) => Promise<void> | void;
   showVoidInput: boolean;
   setShowVoidInput: (show: boolean) => void;
   voidReason: string;
@@ -64,6 +66,8 @@ export default function ReceiptModal({
   discountAmount,
   activeDiscount,
   grandTotal,
+  savedCashReceived = null,
+  onSaveCashReceived,
   showVoidInput,
   setShowVoidInput,
   voidReason,
@@ -75,10 +79,12 @@ export default function ReceiptModal({
   isVoiding,
 }: ReceiptModalProps) {
   const [customCashPaid, setCustomCashPaid] = useState<string>('');
+  const lastSavedCashRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setCustomCashPaid('');
+      lastSavedCashRef.current = null;
     }
   }, [isOpen, transactionId]);
 
@@ -87,9 +93,14 @@ export default function ReceiptModal({
     [isOpen, transactionId, receiptCreatedAt]
   );
 
+  const effectiveCashInput =
+    isReprint && savedCashReceived !== null && savedCashReceived !== undefined
+      ? String(savedCashReceived)
+      : customCashPaid;
+
   const paymentEval = useMemo(
-    () => calculateReceiptPayment(grandTotal, paymentMethod, customCashPaid),
-    [grandTotal, paymentMethod, customCashPaid]
+    () => calculateReceiptPayment(grandTotal, paymentMethod, effectiveCashInput),
+    [grandTotal, paymentMethod, effectiveCashInput]
   );
 
   if (!isOpen) return null;
@@ -115,10 +126,28 @@ export default function ReceiptModal({
   const { cashPaid, changeAmount, shortfall, isInsufficient, isInvalidInput } = paymentEval;
   const isPrintBlocked = !isReprint && paymentMethod === 'Cash' && (isInsufficient || isInvalidInput);
 
+  const persistCashReceivedIfNeeded = async () => {
+    if (isReprint || paymentMethod !== 'Cash' || !onSaveCashReceived) return;
+    if (isInsufficient || isInvalidInput) return;
+    if (lastSavedCashRef.current === cashPaid) return;
+    lastSavedCashRef.current = cashPaid;
+    await onSaveCashReceived(cashPaid);
+  };
+
+  const handlePrintClick = async () => {
+    await persistCashReceivedIfNeeded();
+    window.print();
+  };
+
+  const handleCloseClick = async () => {
+    await persistCashReceivedIfNeeded();
+    onClose();
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 font-sans">
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-[#0D2430]/40 backdrop-blur-md" onClick={onClose} />
+      <div className="absolute inset-0 bg-[#0D2430]/40 backdrop-blur-md" onClick={handleCloseClick} />
       
       {/* Modal Container */}
       <div className="relative bg-surface text-ink max-w-sm w-full rounded-3xl p-6 shadow-premium-lg border border-border max-h-[90vh] overflow-y-auto anim-zoom-in">
@@ -181,7 +210,7 @@ export default function ReceiptModal({
                 <div className="flex items-center justify-center gap-0.5 px-1 mt-0.5">
                   <MapPin className="w-2.5 h-2.5 shrink-0 text-zinc-800 mt-0.5 self-start" />
                   <span className="leading-tight text-zinc-600">
-                    Jalan Hollywood Boulevard Ruko, Jl. Rodeo Drive No.27 Blok B6, Mekarmukti, Cikarang Utara, Bekasi 17530
+                    Ruko Hollywood Boulevard, Jl. Rodeo Drive No.27 Blok B6, Mekarmukti, Cikarang Utara, Bekasi 17530
                   </span>
                 </div>
               </div>
@@ -223,13 +252,6 @@ export default function ReceiptModal({
                 <span className="inline-block" style={{ width: '72px', flexShrink: 0 }}>Pelanggan</span>
                 <span className="inline-block text-center" style={{ width: '10px', flexShrink: 0 }}>:</span>
                 <span className="font-bold break-all" style={{ maxWidth: '138px' }}>{currentCustomerName}</span>
-              </div>
-              <div className="flex w-full">
-                <span className="inline-block" style={{ width: '72px', flexShrink: 0 }}>Status</span>
-                <span className="inline-block text-center" style={{ width: '10px', flexShrink: 0 }}>:</span>
-                <span className="font-bold">
-                  {isVoided ? 'VOID / BATAL' : isOnline ? 'CLOUD SYNCED' : 'TERCATAT LOKAL'}
-                </span>
               </div>
               <div className="flex w-full">
                 <span className="inline-block" style={{ width: '72px', flexShrink: 0 }}>Metode</span>
@@ -336,10 +358,6 @@ export default function ReceiptModal({
                 <p className="text-[8px] font-semibold text-zinc-700 leading-tight">Atas Kunjungan Anda!</p>
                 <Heart className="w-2 h-2 text-zinc-900 fill-zinc-900 mt-0.5" />
               </div>
-              <div className="text-[7.5px] leading-tight space-y-0.5 pt-0.5 border-t border-zinc-200 border-dotted font-serif">
-                <p className="font-medium text-zinc-800">Follow Instagram Kami: @goatbarber</p>
-                <p className="font-medium text-zinc-800">Layanan Pelanggan: 0812-3456-7890</p>
-              </div>
               
               {/* Closing ornament */}
               <div className="flex justify-center text-[10px] text-zinc-900 font-serif pt-1">
@@ -397,7 +415,7 @@ export default function ReceiptModal({
           )}
 
           <button
-            onClick={() => window.print()}
+            onClick={handlePrintClick}
             disabled={isPrintBlocked}
             className="w-full min-h-[48px] bg-[#0089CB] text-white font-bold uppercase tracking-wider text-xs py-3 rounded-xl hover:bg-[#006396] shadow-premium-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2 transition-all duration-150"
           >
@@ -406,7 +424,7 @@ export default function ReceiptModal({
           </button>
 
           <button
-            onClick={onClose}
+            onClick={handleCloseClick}
             className="w-full min-h-[48px] bg-brand-secondary text-ink-accent font-bold uppercase tracking-wider text-xs py-3 rounded-xl hover:bg-[#0089CB]/20 shadow-premium-sm cursor-pointer transition-all duration-150"
           >
             {isReprint ? 'Tutup Salinan Nota' : 'Tutup & Mulai Transaksi Baru'}

@@ -69,7 +69,7 @@ interface POSTerminalViewProps {
   therapists?: Therapist[];
   appointments?: Appointment[];
   walkinQueue?: WalkinQueueEntry[];
-  onAddWalkin?: (entry: WalkinQueueEntry) => Promise<void> | void;
+  onAddWalkin?: (entry: WalkinQueueEntry) => Promise<boolean | void> | boolean | void;
   onNavigateToWalkin?: () => void;
   isMobile?: boolean;
 }
@@ -724,9 +724,11 @@ export default function POSTerminalView({
     const hasChosenBarber = cart.some((item) => Boolean(item.therapist_id));
     const isNewPrepaidWalkin = !activeAppointmentId && !activeWalkinId && hasChosenBarber && Boolean(onAddWalkin);
     let createdPrepaidWalkin: WalkinQueueEntry | null = null;
+    let prepaidWalkinSyncedDirectly = true;
     if (isNewPrepaidWalkin) {
       createdPrepaidWalkin = buildNewWalkinEntry(true);
-      await onAddWalkin!(createdPrepaidWalkin);
+      const syncResult = await onAddWalkin!(createdPrepaidWalkin);
+      prepaidWalkinSyncedDirectly = syncResult !== false;
       if (selectedCustomerId === '00000000-0000-0000-0000-000000000000' && !guestNameInput.trim()) {
         setGuestNameInput(createdPrepaidWalkin.customer_name);
       }
@@ -780,12 +782,21 @@ export default function POSTerminalView({
     let appointmentSyncedOnline = false;
     let walkinSyncedOnline = false;
 
-    if (isOnline) {
+    if (isOnline && prepaidWalkinSyncedDirectly) {
       try {
         const { supabase } = await import('../lib/supabaseClient');
-        const { error: txErr } = await supabase
+        let txHeader = buildTransactionHeader(tx, { status: 'Draft' });
+        let { error: txErr } = await supabase
           .from('transactions')
-          .insert(buildTransactionHeader(tx, { status: 'Draft' }));
+          .insert(txHeader);
+
+        // Jika gagal FK walkin_id (23503), ulangi tanpa walkin_id agar transaksi & potong stok tetap tersimpan
+        if (txErr && txHeader.walkin_id && (txErr.code === '23503' || String(txErr.message).includes('transactions_walkin_id_fkey'))) {
+          tx.walkin_id = null;
+          txHeader = buildTransactionHeader(tx, { status: 'Draft' });
+          const retryRes = await supabase.from('transactions').insert(txHeader);
+          txErr = retryRes.error;
+        }
 
         if (txErr) throw txErr;
 
@@ -1003,6 +1014,26 @@ export default function POSTerminalView({
       }
     } catch (err: any) {
       setCaptureError(err.message || 'Terjadi kesalahan saat menyimpan data pelanggan.');
+    }
+  };
+
+  const handleSaveCashReceived = async (cashReceived: number) => {
+    if (!lastTransactionId || !isOnline) return;
+    try {
+      const { supabase } = await import('../lib/supabaseClient');
+      const { error } = await supabase
+        .from('transactions')
+        .update({ cash_received: Math.max(0, Math.round(cashReceived)) })
+        .eq('id', lastTransactionId);
+      if (error) {
+        console.warn('Failed to save cash_received:', error);
+        return;
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('global-sync-complete'));
+      }
+    } catch (err) {
+      console.warn('Error saving cash_received:', err);
     }
   };
 
@@ -1321,6 +1352,7 @@ export default function POSTerminalView({
         discountAmount={discountAmount}
         activeDiscount={activeDiscount}
         grandTotal={grandTotal}
+        onSaveCashReceived={handleSaveCashReceived}
         showVoidInput={showVoidInput}
         setShowVoidInput={(show) => {
           setShowVoidInput(show);

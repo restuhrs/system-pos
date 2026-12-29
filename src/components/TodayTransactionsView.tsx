@@ -627,6 +627,7 @@ export default function TodayTransactionsView({
           discountAmount={reprintRecord.discount_amount}
           activeDiscount={reprintData.activeDiscount}
           grandTotal={reprintRecord.total_amount}
+          savedCashReceived={reprintRecord.cash_received}
           showVoidInput={showReceiptVoidInput}
           setShowVoidInput={(show) => {
             setShowReceiptVoidInput(show);

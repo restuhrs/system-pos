@@ -1455,7 +1455,7 @@ export default function App() {
     }
   };
 
-  const handleAddWalkin = async (entry: WalkinQueueEntry) => {
+  const handleAddWalkin = async (entry: WalkinQueueEntry): Promise<boolean> => {
     const dbPayload = buildWalkinPayload(entry);
     try {
       const db = await openSecureDB();
@@ -1465,7 +1465,7 @@ export default function App() {
 
       setWalkinQueue(prev => [...prev, entry]);
 
-      await syncRecordOrQueue({
+      const syncedDirectly = await syncRecordOrQueue({
         table: 'walkin_queue',
         action: 'upsert',
         payload: dbPayload,
@@ -1483,8 +1483,10 @@ export default function App() {
         ...prev
       ]);
       setNotificationsCount(n => n + 1);
+      return syncedDirectly;
     } catch (err) {
       console.error('Failed to add walk-in entry:', err);
+      return false;
     }
   };
 

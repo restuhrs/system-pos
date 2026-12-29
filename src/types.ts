@@ -146,6 +146,7 @@ export interface OfflineTransaction {
   offline_media?: string;  // Opsi B: base64 image (pre-upload)
   status: 'Draft' | 'Done';
   total_amount: number;
+  cash_received?: number | null;
   shift_id?: string | null;
   items: OfflineTransactionItem[];
   cart: any[];
