@@ -71,7 +71,7 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
   const handleForceSync = async () => {
     setLoading(true);
     try {
-      await flushMutationQueue();
+      await flushMutationQueue({ force: true });
       await loadData();
     } catch (err) {
       console.error('[QUEUE-INSPECTOR] Force sync failed:', err);

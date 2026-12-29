@@ -1254,15 +1254,56 @@ export default function App() {
     queueType: 'CREATE_APPOINTMENT' | 'UPDATE_APPOINTMENT' | 'CREATE_WALKIN' | 'UPDATE_WALKIN';
     queuePayload: Record<string, unknown>;
     skipRemoteSync?: boolean;
+    onFallbackWaiting?: () => Promise<void> | void;
   }): Promise<boolean> => {
     if (params.skipRemoteSync) return true;
+
+    const isPermanentDbError = (err: any): boolean => {
+      const code = String(err?.code || '');
+      const status = Number(err?.status || 0);
+      const msg = String(err?.message || '').toLowerCase();
+      return (
+        ['23505', '23503', '22P02', '42501', 'PGRST116', 'PGRST204'].includes(code) ||
+        status === 400 || status === 401 || status === 403 || status === 404 || status === 409 ||
+        msg.includes('violates unique constraint') ||
+        msg.includes('violates foreign key constraint') ||
+        msg.includes('violates row-level security')
+      );
+    };
 
     if (isOnline) {
       try {
         const { supabase } = await import('./lib/supabaseClient');
         if (params.action === 'upsert') {
-          const { error } = await supabase.from(params.table).upsert(params.payload).select('id');
-          if (error) throw error;
+          let { error } = await supabase.from(params.table).upsert(params.payload).select('id');
+
+          // Jika kursi sudah terisi di server, jatuhkan ke status Waiting agar data tetap tersimpan
+          if (
+            error &&
+            params.table === 'walkin_queue' &&
+            (error.code === '23505' || String(error.message || '').includes('uq_walkin_one_in_chair_per_therapist'))
+          ) {
+            const waitingPayload = {
+              ...params.payload,
+              status: 'Waiting',
+              assigned_therapist_id: null,
+              started_at: null
+            };
+            const retryRes = await supabase.from('walkin_queue').upsert(waitingPayload).select('id');
+            error = retryRes.error;
+            if (!error) {
+              await params.onFallbackWaiting?.();
+              return true;
+            }
+          }
+
+          if (error) {
+            if (isPermanentDbError(error)) {
+              console.warn(`Direct ${params.queueType} ditolak permanen oleh server (tidak diantrekan):`, error);
+              return false;
+            }
+            throw error;
+          }
           return true;
         }
         const { data, error } = await supabase
@@ -1270,9 +1311,17 @@ export default function App() {
           .update(params.payload)
           .eq('id', params.id!)
           .select('id');
-        if (error) throw error;
+        if (error) {
+          if (isPermanentDbError(error)) {
+            console.warn(`Direct ${params.queueType} ditolak permanen oleh server (tidak diantrekan):`, error);
+            return false;
+          }
+          throw error;
+        }
         if (!Array.isArray(data) || data.length === 0) {
-          throw new Error(`${params.table} ${params.id} tidak diperbarui di server (0 baris terdampak)`);
+          // Record tidak ada di server saat online — jangan antrekan retry permanen
+          console.warn(`Direct ${params.queueType}: 0 baris terdampak untuk id=${params.id} (dilewati).`);
+          return true;
         }
         return true;
       } catch (err) {
@@ -1465,21 +1514,35 @@ export default function App() {
 
       setWalkinQueue(prev => [...prev, entry]);
 
+      let effectiveEntry = entry;
       const syncedDirectly = await syncRecordOrQueue({
         table: 'walkin_queue',
         action: 'upsert',
         payload: dbPayload,
         queueType: 'CREATE_WALKIN',
-        queuePayload: dbPayload
+        queuePayload: dbPayload,
+        onFallbackWaiting: async () => {
+          effectiveEntry = {
+            ...entry,
+            status: 'Waiting',
+            assigned_therapist_id: null,
+            started_at: null
+          };
+          const fallbackDb = await openSecureDB();
+          const fallbackTx = fallbackDb.transaction('LOCAL_WALKIN_CACHE', 'readwrite');
+          await fallbackTx.objectStore('LOCAL_WALKIN_CACHE').put(effectiveEntry);
+          await fallbackTx.done;
+          setWalkinQueue(prev => prev.map(w => w.id === entry.id ? effectiveEntry : w));
+        }
       });
 
-      const assignedBarber = entry.assigned_therapist_id
-        ? therapists.find((t) => t.id === entry.assigned_therapist_id)
+      const assignedBarber = effectiveEntry.assigned_therapist_id
+        ? therapists.find((t) => t.id === effectiveEntry.assigned_therapist_id)
         : undefined;
       setNotifications(prev => [
-        entry.status === 'In Chair' && assignedBarber
-          ? `Walk-in #${String(entry.queue_number).padStart(2, '0')} (${entry.customer_name}) mulai cukur di kursi ${assignedBarber.nama}.`
-          : `Antrean #${String(entry.queue_number).padStart(2, '0')} (${entry.customer_name}) masuk antrean tunggu.`,
+        effectiveEntry.status === 'In Chair' && assignedBarber
+          ? `Walk-in #${String(effectiveEntry.queue_number).padStart(2, '0')} (${effectiveEntry.customer_name}) mulai cukur di kursi ${assignedBarber.nama}.`
+          : `Antrean #${String(effectiveEntry.queue_number).padStart(2, '0')} (${effectiveEntry.customer_name}) masuk antrean tunggu.`,
         ...prev
       ]);
       setNotificationsCount(n => n + 1);
@@ -1993,7 +2056,10 @@ export default function App() {
                 onAddTransaction={handleNewTransaction}
                 customers={customers}
                 isOnline={isOnline}
-                onRefreshQueues={loadQueueCounts}
+                onRefreshQueues={() => {
+                  loadQueueCounts();
+                  if (isOnline) triggerManualSync();
+                }}
                 preFilledCart={posDraft}
                 onClearPreFilledCart={() => setPosDraft(null)}
                 discounts={discounts}

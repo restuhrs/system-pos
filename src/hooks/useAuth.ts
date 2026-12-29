@@ -119,8 +119,15 @@ export function useAuth(checkActualConnectivity: () => boolean | Promise<boolean
               try {
                 const { supabase } = await import('../lib/supabaseClient');
 
-                // Pulihkan sesi Supabase Auth agar RLS membaca JWT authenticated, bukan anon
-                if (decrypted.access_token && decrypted.refresh_token) {
+                // Prioritaskan sesi aktif Supabase (yang sudah auto-refresh) agar tidak tertimpa token lama
+                const { data: existingAuth } = await supabase.auth.getSession();
+                const nowSec = Math.floor(Date.now() / 1000);
+                if (existingAuth?.session?.access_token && (existingAuth.session.expires_at || 0) > nowSec + 30) {
+                  decrypted.access_token = existingAuth.session.access_token;
+                  decrypted.refresh_token = existingAuth.session.refresh_token || decrypted.refresh_token;
+                  decrypted.expires_at = existingAuth.session.expires_at || decrypted.expires_at;
+                  await saveSecureAuthSession(decrypted);
+                } else if (decrypted.access_token && decrypted.refresh_token) {
                   const { data: restoredAuth } = await supabase.auth.setSession({
                     access_token: decrypted.access_token,
                     refresh_token: decrypted.refresh_token
@@ -129,6 +136,7 @@ export function useAuth(checkActualConnectivity: () => boolean | Promise<boolean
                     decrypted.access_token = restoredAuth.session.access_token;
                     decrypted.refresh_token = restoredAuth.session.refresh_token;
                     decrypted.expires_at = restoredAuth.session.expires_at || decrypted.expires_at;
+                    await saveSecureAuthSession(decrypted);
                   }
                 }
 
@@ -184,6 +192,37 @@ export function useAuth(checkActualConnectivity: () => boolean | Promise<boolean
       }
     };
     validateSession();
+
+    // Sinkronkan token JWT terbaru ke IndexedDB setiap kali Supabase me-refresh sesi
+    let authSubscription: { unsubscribe: () => void } | null = null;
+    (async () => {
+      try {
+        const { supabase } = await import('../lib/supabaseClient');
+        const { data } = supabase.auth.onAuthStateChange(async (event, session) => {
+          if ((event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN') && session?.access_token) {
+            const { saveSessionCredentials } = await import('../utils/storageEngine');
+            const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
+            const supabaseAnon = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+            await saveSessionCredentials(session.access_token, supabaseUrl, supabaseAnon);
+
+            const cached = await getSecureAuthSession();
+            if (cached && cached.user) {
+              cached.access_token = session.access_token;
+              cached.refresh_token = session.refresh_token || cached.refresh_token;
+              cached.expires_at = session.expires_at || cached.expires_at;
+              await saveSecureAuthSession(cached);
+            }
+          }
+        });
+        authSubscription = data.subscription;
+      } catch (err) {
+        console.warn('[Auth] Failed to subscribe to token refresh:', err);
+      }
+    })();
+
+    return () => {
+      authSubscription?.unsubscribe();
+    };
   }, []);
 
   // =========================================================================
@@ -394,7 +433,18 @@ export function useAuth(checkActualConnectivity: () => boolean | Promise<boolean
   const handleLogout = async () => {
     try {
       const { getQueueCount, clearSessionCredentials, clearOfflineUserCredential } = await import('../utils/storageEngine');
-      const queueCount = await getQueueCount();
+      let queueCount = await getQueueCount();
+
+      // Jika sedang online dan masih ada antrean tertunda, flush paksa dulu sebelum memblokir logout
+      if (queueCount > 0 && (typeof navigator === 'undefined' || navigator.onLine)) {
+        try {
+          const { flushMutationQueue } = await import('../utils/syncEngine');
+          await flushMutationQueue({ force: true });
+          queueCount = await getQueueCount();
+        } catch (flushErr) {
+          console.warn('[Auth] Pre-logout queue flush failed:', flushErr);
+        }
+      }
       
       if (queueCount > 0) {
         const errorMsg = `Gagal Keluar: Ada [${queueCount}] data transaksi yang belum sinkron dengan server pusat. Cari koneksi internet dan tunggu hingga sinkronisasi selesai sebelum keluar!`;

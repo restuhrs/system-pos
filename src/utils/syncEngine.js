@@ -52,7 +52,26 @@ async function syncTransactionMutation(mut) {
     .upsert(txHeader, { onConflict: 'id', ignoreDuplicates: true })
     .select('id');
   headerQuery.headers['X-Correlation-Id'] = correlationId;
-  const { data: insertedRows, error: headerErr, status: headerStatus } = await headerQuery;
+  let { data: insertedRows, error: headerErr, status: headerStatus } = await headerQuery;
+
+  // Jika gagal FK walkin_id (23503), coba ulang tanpa walkin_id agar transaksi tetap tersimpan
+  if (
+    headerErr &&
+    txHeader.walkin_id &&
+    (headerErr.code === '23503' || String(headerErr.message || '').includes('transactions_walkin_id_fkey'))
+  ) {
+    txHeader.walkin_id = null;
+    const retryQuery = supabase
+      .from('transactions')
+      .upsert(txHeader, { onConflict: 'id', ignoreDuplicates: true })
+      .select('id');
+    retryQuery.headers['X-Correlation-Id'] = correlationId;
+    const retryRes = await retryQuery;
+    insertedRows = retryRes.data;
+    headerErr = retryRes.error;
+    headerStatus = retryRes.status;
+  }
+
   if (headerErr) return buildSyncResponse(false, headerStatus, headerErr);
 
   // Cek item eksisting hanya saat retry (insert baru langsung lanjut)
@@ -450,6 +469,7 @@ async function doFlushMutationQueue() {
 
   let successCount = 0;
   let failCount = 0;
+  let transientFailCount = 0;
   let lastErrorMsg = '';
 
   const decryptedMutations = [];
@@ -695,12 +715,12 @@ async function doFlushMutationQueue() {
 
         const hasUpdatedRow = !error && Array.isArray(data) && data.length > 0;
         const effectiveError = error || (!hasUpdatedRow
-          ? { message: `UPDATE_APPOINTMENT affected 0 rows for id=${mut.payload.id}` }
+          ? { message: `UPDATE_APPOINTMENT affected 0 rows for id=${mut.payload.id}`, code: 'PGRST116' }
           : null);
 
         response = {
           ok: hasUpdatedRow,
-          status: hasUpdatedRow ? status : (error ? status : 503),
+          status: hasUpdatedRow ? status : (error ? status : 404),
           json: async () => effectiveError || data,
           text: async () => JSON.stringify(effectiveError || data)
         };
@@ -768,12 +788,34 @@ async function doFlushMutationQueue() {
 
         response = buildSyncResponse(!error, status, error || data);
       } else if (mut.type === 'CREATE_WALKIN') {
+        const walkinPayload = buildWalkinPayload(mut.payload);
         const query = supabase
           .from('walkin_queue')
-          .upsert(buildWalkinPayload(mut.payload))
+          .upsert(walkinPayload)
           .select();
         query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
-        const { data, error, status } = await query;
+        let { data, error, status } = await query;
+
+        // Jika kursi sudah terisi di server, jatuhkan ke status Waiting agar tetap tersimpan
+        if (
+          error &&
+          (error.code === '23505' || String(error.message || '').includes('uq_walkin_one_in_chair_per_therapist'))
+        ) {
+          const retryQuery = supabase
+            .from('walkin_queue')
+            .upsert({
+              ...walkinPayload,
+              status: 'Waiting',
+              assigned_therapist_id: null,
+              started_at: null
+            })
+            .select();
+          retryQuery.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
+          const retryRes = await retryQuery;
+          data = retryRes.data;
+          error = retryRes.error;
+          status = retryRes.status;
+        }
 
         response = buildSyncResponse(!error, status, error || data);
       } else if (mut.type === 'UPDATE_WALKIN') {
@@ -787,12 +829,12 @@ async function doFlushMutationQueue() {
 
         const hasUpdatedRow = !error && Array.isArray(data) && data.length > 0;
         const effectiveError = error || (!hasUpdatedRow
-          ? { message: `UPDATE_WALKIN affected 0 rows for id=${mut.payload.id}` }
+          ? { message: `UPDATE_WALKIN affected 0 rows for id=${mut.payload.id}`, code: 'PGRST116' }
           : null);
 
         response = buildSyncResponse(
           hasUpdatedRow,
-          hasUpdatedRow ? status : (error ? status : 503),
+          hasUpdatedRow ? status : (error ? status : 404),
           effectiveError || data
         );
       }
@@ -925,7 +967,9 @@ async function doFlushMutationQueue() {
             response.status === 400 || 
             response.status === 401 || 
             response.status === 403 || 
+            response.status === 404 ||
             postgresCode === '42501' ||
+            postgresCode === 'PGRST116' ||
             postgresCode === 'PGRST204' || 
             postgresCode === '23503' ||
             postgresCode === '22P02' ||
@@ -938,12 +982,14 @@ async function doFlushMutationQueue() {
             const failedId = mut.payload?.id || mut.payload?.customer_id || mut.payload?.shift_id || mut.payload?.service_id || mut.id;
             if (failedId) quarantinedEntityIds.add(failedId);
           } else {
+            transientFailCount++;
             break;
           }
         }
       }
     } catch (err) {
       failCount++;
+      transientFailCount++;
       lastErrorMsg = err.message || 'Network transport failure';
       console.error(`Sync Engine: Network transport failure on mutation #${mut.queueId}. Postponing sync.`, err);
       await emitError({
@@ -985,11 +1031,11 @@ async function doFlushMutationQueue() {
       dbAdapter.close();
     } catch (e) { }
 
-    if (syncAnomaly.status === 'CRITICAL') {
+    if (syncAnomaly.status === 'CRITICAL' && transientFailCount > 0) {
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('fsrms-hard-failure', { detail: syncAnomaly }));
       }
-    } else if (syncAnomaly.status === 'WARNING') {
+    } else if (syncAnomaly.status === 'WARNING' || (syncAnomaly.status === 'CRITICAL' && transientFailCount === 0)) {
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('fsrms-soft-alert', { detail: syncAnomaly }));
       }
@@ -1046,17 +1092,24 @@ function stopLockRenewal() {
   }
 }
 
-export async function flushMutationQueue() {
+export async function flushMutationQueue(options = {}) {
   if (isSyncing) {
-    console.log('[SYNC-CONCURRENCY] Sync engine is already busy syncing. Skipping execution.');
-    return;
+    if (!options?.force) {
+      console.log('[SYNC-CONCURRENCY] Sync engine is already busy syncing. Skipping execution.');
+      return;
+    }
+    const waitStart = Date.now();
+    while (isSyncing && Date.now() - waitStart < 5000) {
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    if (isSyncing) return;
   }
 
-  // Circuit Breaker state check
+  // Circuit Breaker state check (bisa di-bypass saat flush manual / pre-logout)
   if (circuitBreaker.status === 'OPEN') {
-    if (scheduler.now() >= circuitBreaker.cooldownUntil) {
+    if (options?.force || scheduler.now() >= circuitBreaker.cooldownUntil) {
       circuitBreaker.status = 'HALF-OPEN';
-      console.log('[SYNC-CIRCUIT-BREAKER] Cooldown expired. Entering HALF-OPEN.');
+      console.log('[SYNC-CIRCUIT-BREAKER] Entering HALF-OPEN.');
     } else {
       console.warn(`[SYNC-CIRCUIT-BREAKER] Sync aborted. Circuit is OPEN. Cooldown active until ${new Date(circuitBreaker.cooldownUntil).toISOString()}`);
       return;

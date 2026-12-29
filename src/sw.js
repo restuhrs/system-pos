@@ -241,6 +241,67 @@ async function backgroundSyncFlush() {
         const respText = await respClone.text().catch(() => '');
         console.log(`[SYNC-TRACE][10a] SW CREATE_CUSTOMER response: status=${response.status} body=${respText.substring(0, 300)}`);
 
+      } else if (mut.type === 'UPDATE_CUSTOMER') {
+        const custBody = {
+          id: mut.payload.id,
+          nama_lengkap: mut.payload.name,
+          nomor_telepon: mut.payload.phone || null,
+          email: mut.payload.email || null,
+          discount_id: mut.payload.discount_id || null,
+          catatan_khusus: mut.payload.notes || null,
+          membership_tier: mut.payload.tier || 'Silver',
+          total_omset: mut.payload.totalOmset || 0.00,
+          total_kunjungan: mut.payload.totalVisits || 0,
+          customer_type: mut.payload.customer_type || 'STANDARD'
+        };
+        response = await fetch(`${supabaseUrl}/rest/v1/customers`, {
+          method: 'POST',
+          headers: {
+            ...headers,
+            'Prefer': 'resolution=merge-duplicates,return=representation'
+          },
+          body: JSON.stringify(custBody)
+        });
+
+      } else if (mut.type === 'DELETE_CUSTOMER') {
+        response = await fetch(`${supabaseUrl}/rest/v1/customers?id=eq.${encodeURIComponent(mut.payload.id)}`, {
+          method: 'DELETE',
+          headers
+        });
+
+      } else if (mut.type === 'CREATE_CASH_SHIFT') {
+        response = await fetch(`${supabaseUrl}/rest/v1/cash_shifts`, {
+          method: 'POST',
+          headers: {
+            ...headers,
+            'Prefer': 'resolution=merge-duplicates,return=representation'
+          },
+          body: JSON.stringify({
+            id: mut.payload.id,
+            cashier_id: mut.payload.cashier_id,
+            operator_name: mut.payload.operator_name,
+            starting_cash: mut.payload.starting_cash,
+            expected_cash: mut.payload.expected_cash,
+            status: mut.payload.status || 'Open',
+            start_time: mut.payload.start_time || new Date().toISOString()
+          })
+        });
+
+      } else if (mut.type === 'CLOSE_CASH_SHIFT') {
+        response = await fetch(`${supabaseUrl}/rest/v1/cash_shifts?id=eq.${encodeURIComponent(mut.payload.id)}`, {
+          method: 'PATCH',
+          headers: {
+            ...headers,
+            'Prefer': 'return=representation'
+          },
+          body: JSON.stringify({
+            actual_cash: mut.payload.actual_cash,
+            expected_cash: mut.payload.expected_cash,
+            status: 'Closed',
+            end_time: mut.payload.end_time || new Date().toISOString()
+          })
+        });
+
       } else if (mut.type === 'CREATE_APPOINTMENT') {
         const primaryServiceId = (mut.payload.service_id && mut.payload.service_id !== '00000000-0000-0000-0000-000000000000')
           ? mut.payload.service_id
@@ -298,7 +359,10 @@ async function backgroundSyncFlush() {
         if (response.ok) {
           const updatedRows = await response.clone().json().catch(() => null);
           if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
-            throw new Error(`UPDATE_APPOINTMENT affected 0 rows for id=${mut.payload.id}`);
+            response = new Response(
+              JSON.stringify({ code: 'PGRST116', message: `UPDATE_APPOINTMENT affected 0 rows for id=${mut.payload.id}` }),
+              { status: 404, headers: { 'Content-Type': 'application/json' } }
+            );
           }
         }
 
@@ -312,11 +376,6 @@ async function backgroundSyncFlush() {
           body: JSON.stringify(buildServicePayload(mut.payload))
         });
 
-        if (!response.ok) {
-          const errBody = await response.text().catch(() => response.statusText);
-          throw new Error(`Service upsert failed [${response.status}]: ${errBody}`);
-        }
-
       } else if (mut.type === 'UPDATE_SERVICE') {
         response = await fetch(
           `${supabaseUrl}/rest/v1/services?id=eq.${encodeURIComponent(mut.payload.id)}`,
@@ -329,11 +388,6 @@ async function backgroundSyncFlush() {
             body: JSON.stringify(buildServiceUpdatePayload(mut.payload))
           }
         );
-
-        if (!response.ok) {
-          const errBody = await response.text().catch(() => response.statusText);
-          throw new Error(`Service update failed [${response.status}]: ${errBody}`);
-        }
 
       } else if (mut.type === 'CREATE_TRANSACTION' || mut.type === 'UPDATE_TRANSACTION') {
         const cartItems = extractTransactionItems(mut.payload);
@@ -440,11 +494,6 @@ async function backgroundSyncFlush() {
           },
           body: JSON.stringify(buildTherapistPayload(mut.payload))
         });
-
-        if (!response.ok) {
-          const errBody = await response.text().catch(() => response.statusText);
-          throw new Error(`Therapist upsert failed [${response.status}]: ${errBody}`);
-        }
       } else if (mut.type === 'UPDATE_THERAPIST') {
         response = await fetch(
           `${supabaseUrl}/rest/v1/therapists?id=eq.${encodeURIComponent(mut.payload.id)}`,
@@ -457,24 +506,35 @@ async function backgroundSyncFlush() {
             body: JSON.stringify(buildTherapistUpdatePayload(mut.payload))
           }
         );
-
-        if (!response.ok) {
-          const errBody = await response.text().catch(() => response.statusText);
-          throw new Error(`Therapist update failed [${response.status}]: ${errBody}`);
-        }
       } else if (mut.type === 'CREATE_WALKIN') {
+        const walkinBody = buildWalkinPayload(mut.payload);
         response = await fetch(`${supabaseUrl}/rest/v1/walkin_queue`, {
           method: 'POST',
           headers: {
             ...headers,
             'Prefer': 'resolution=merge-duplicates,return=representation'
           },
-          body: JSON.stringify(buildWalkinPayload(mut.payload))
+          body: JSON.stringify(walkinBody)
         });
 
-        if (!response.ok) {
-          const errBody = await response.text().catch(() => response.statusText);
-          throw new Error(`Walkin upsert failed [${response.status}]: ${errBody}`);
+        // Jika kursi sudah terisi di server, jatuhkan ke status Waiting agar tetap tersimpan
+        if (response.status === 409) {
+          const errPreview = await response.clone().text().catch(() => '');
+          if (errPreview.includes('uq_walkin_one_in_chair_per_therapist')) {
+            response = await fetch(`${supabaseUrl}/rest/v1/walkin_queue`, {
+              method: 'POST',
+              headers: {
+                ...headers,
+                'Prefer': 'resolution=merge-duplicates,return=representation'
+              },
+              body: JSON.stringify({
+                ...walkinBody,
+                status: 'Waiting',
+                assigned_therapist_id: null,
+                started_at: null
+              })
+            });
+          }
         }
       } else if (mut.type === 'UPDATE_WALKIN') {
         response = await fetch(
@@ -492,7 +552,10 @@ async function backgroundSyncFlush() {
         if (response.ok) {
           const updatedRows = await response.clone().json().catch(() => null);
           if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
-            throw new Error(`UPDATE_WALKIN affected 0 rows for id=${mut.payload.id}`);
+            response = new Response(
+              JSON.stringify({ code: 'PGRST116', message: `UPDATE_WALKIN affected 0 rows for id=${mut.payload.id}` }),
+              { status: 404, headers: { 'Content-Type': 'application/json' } }
+            );
           }
         }
       }
@@ -562,7 +625,9 @@ async function backgroundSyncFlush() {
             response.status === 400 || 
             response.status === 401 || 
             response.status === 403 || 
+            response.status === 404 ||
             postgresCode === '42501' ||
+            postgresCode === 'PGRST116' ||
             postgresCode === 'PGRST204' || 
             postgresCode === '23503' ||
             postgresCode === '22P02' ||
