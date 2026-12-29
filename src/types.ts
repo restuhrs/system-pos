@@ -202,3 +202,35 @@ export interface SystemUser {
   created_at?: string;
   updated_at?: string;
 }
+
+export type TipPaymentMethod = 'Cash' | 'QRIS' | 'Bank Transfer';
+
+export interface BarberTip {
+  id: string;
+  therapist_id: string;
+  shift_id?: string | null;
+  amount: number;
+  payment_method: TipPaymentMethod;
+  notes?: string | null;
+  recorded_by?: string | null;
+  operator_name?: string | null;
+  created_at: string;
+}
+
+export type PettyCashCategory =
+  | 'Perlengkapan Cukur'
+  | 'Kebersihan'
+  | 'Konsumsi/Air'
+  | 'Operasional'
+  | 'Lainnya';
+
+export interface PettyCashExpense {
+  id: string;
+  shift_id: string;
+  category: PettyCashCategory;
+  amount: number;
+  description: string;
+  recorded_by?: string | null;
+  operator_name?: string | null;
+  created_at: string;
+}

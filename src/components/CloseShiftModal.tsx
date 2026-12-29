@@ -8,6 +8,7 @@ export interface CloseShiftSummary {
   operatorName: string;
   startingCash: number;
   cashSales?: number;
+  pettyCashOut?: number;
   expectedCash: number;
 }
 
@@ -111,7 +112,8 @@ export default function CloseShiftModal({
 
   if (!isOpen) return null;
 
-  const cashSales = shiftSummary.cashSales ?? Math.max(0, shiftSummary.expectedCash - shiftSummary.startingCash);
+  const pettyCashOut = Math.max(0, Math.round(Number(shiftSummary.pettyCashOut) || 0));
+  const cashSales = shiftSummary.cashSales ?? Math.max(0, shiftSummary.expectedCash - shiftSummary.startingCash + pettyCashOut);
   const isActionDisabled =
     isSubmitting ||
     !canSubmit ||
@@ -180,6 +182,12 @@ export default function CloseShiftModal({
               <span className="text-ink-muted font-normal">Penjualan Tunai Shift:</span>
               <span className="font-bold font-mono text-[#4F8A6B]">+ Rp {cashSales.toLocaleString('id-ID')}</span>
             </div>
+            {pettyCashOut > 0 && (
+              <div className="flex justify-between items-center">
+                <span className="text-ink-muted font-normal">Kas Keluar Shift:</span>
+                <span className="font-bold font-mono text-danger-ink">- Rp {pettyCashOut.toLocaleString('id-ID')}</span>
+              </div>
+            )}
             <div className="flex justify-between items-center border-t border-border pt-2">
               <span className="text-ink-muted font-bold">Ekspektasi Uang di Laci:</span>
               <span className="font-bold text-brand-text font-mono text-sm">

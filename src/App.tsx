@@ -20,6 +20,7 @@ import {
   Calendar,
   Armchair,
   Receipt,
+  Wallet,
   Menu,
   PanelLeft,
   LayoutDashboard,
@@ -47,6 +48,7 @@ const ServiceCatalogView = lazy(() => import('./components/ServiceCatalogView'))
 const AppointmentsView = lazy(() => import('./components/AppointmentsView'));
 const WalkinQueueView = lazy(() => import('./components/WalkinQueueView'));
 const TodayTransactionsView = lazy(() => import('./components/TodayTransactionsView'));
+const TipsAndPettyCashView = lazy(() => import('./components/TipsAndPettyCashView'));
 const OwnerPinSettingsCard = lazy(() => import('./components/OwnerPinSettingsCard'));
 const UserManagementView = lazy(() => import('./components/UserManagementView'));
 const QueueInspector = lazy(() => import('./components/QueueInspector'));
@@ -74,7 +76,14 @@ import {
   HybridRevenueResult
 } from './utils/dashboardSelectors';
 
-import { Treatment, Customer, Appointment, Discount, SystemUser, Therapist, WalkinQueueEntry } from './types';
+import { Treatment, Customer, Appointment, Discount, SystemUser, Therapist, WalkinQueueEntry, BarberTip, PettyCashExpense, PettyCashCategory, TipPaymentMethod } from './types';
+import {
+  createBarberTipOnSupabase,
+  createPettyCashExpenseOnSupabase,
+  deleteBarberTipOnSupabase,
+  deletePettyCashExpenseOnSupabase,
+  fetchTodayLedgerFromSupabase,
+} from './utils/cashLedger';
 import {
   buildTherapistPayload,
   buildTherapistUpdatePayload,
@@ -89,7 +98,7 @@ import {
   resolveServiceIds,
   selectChairStates,
 } from './utils/walkinQueue';
-import { getQueueCount, safeAddToQueue, getOfflineSalesAggregate, bootstrapPublicCredentials, openSecureDB } from './utils/storageEngine';
+import { getQueueCount, safeAddToQueue, getOfflineSalesAggregate, bootstrapPublicCredentials, openSecureDB, saveActiveShift } from './utils/storageEngine';
 import { runCustomerIdRecovery, hasInvalidCustomerIds } from './utils/recoveryMigration';
 import { runIntegrityCheck } from './utils/integrityChecker';
 import { runAllAnomalyChecks, startOfflineTracking } from './utils/anomalyDetector';
@@ -298,6 +307,9 @@ export default function App() {
   const [walkinQueue, setWalkinQueue] = useState<WalkinQueueEntry[]>([]);
   const [therapists, setTherapists] = useState<Therapist[]>([]);
   const [services, setServices] = useState<any[]>([]);
+  const [barberTips, setBarberTips] = useState<BarberTip[]>([]);
+  const [pettyCashExpenses, setPettyCashExpenses] = useState<PettyCashExpense[]>([]);
+  const [isLoadingLedger, setIsLoadingLedger] = useState(false);
 
   const treatments: Treatment[] = useMemo(() => services.map(mapServiceToTreatment), [services]);
 
@@ -637,6 +649,98 @@ export default function App() {
     }
   };
 
+  const fetchTodayLedger = async () => {
+    if (!isOnline || userRole === 'Terapis') return;
+    setIsLoadingLedger(true);
+    try {
+      const { tips, expenses } = await fetchTodayLedgerFromSupabase();
+      setBarberTips(tips);
+      setPettyCashExpenses(expenses);
+    } catch (err) {
+      console.warn('Failed to fetch today tips & petty cash:', err);
+    } finally {
+      setIsLoadingLedger(false);
+    }
+  };
+
+  const syncActiveShiftExpectedCashDelta = async (delta: number, targetShiftId?: string | null) => {
+    if (!activeShift || activeShift.status !== 'Open') return;
+    if (targetShiftId && activeShift.id !== targetShiftId) return;
+    const nextExpected = Math.max(0, Math.round((activeShift.expected_cash ?? activeShift.starting_cash) + delta));
+    await saveActiveShift({ ...activeShift, expected_cash: nextExpected });
+    if (isOnline) {
+      try {
+        const { supabase } = await import('./lib/supabaseClient');
+        await supabase
+          .from('cash_shifts')
+          .update({ expected_cash: nextExpected })
+          .eq('id', activeShift.id);
+      } catch (err) {
+        console.warn('Failed to sync active shift expected_cash after petty cash:', err);
+      }
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('shift-updated'));
+    }
+  };
+
+  const handleAddTip = async (input: {
+    therapist_id: string;
+    amount: number;
+    payment_method: TipPaymentMethod;
+    notes?: string;
+  }) => {
+    const created = await createBarberTipOnSupabase({
+      ...input,
+      shift_id: activeShift?.status === 'Open' ? activeShift.id : null,
+      recorded_by: currentUser?.id || null,
+      operator_name: activeShift?.operator_name || currentUser?.nama_lengkap || null,
+    });
+    setBarberTips((prev) => [created, ...prev]);
+    const barberName = therapists.find((t) => t.id === created.therapist_id)?.nama || 'Kapster';
+    setNotifications((prev) => [
+      `Tip Rp ${created.amount.toLocaleString('id-ID')} (${created.payment_method}) untuk ${barberName} tercatat.`,
+      ...prev,
+    ]);
+    setNotificationsCount((n) => n + 1);
+  };
+
+  const handleDeleteTip = async (id: string) => {
+    await deleteBarberTipOnSupabase(id);
+    setBarberTips((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const handleAddPettyCash = async (input: {
+    category: PettyCashCategory;
+    amount: number;
+    description: string;
+  }) => {
+    if (!activeShift || activeShift.status !== 'Open') {
+      throw new Error('Buka shift kasir di Terminal POS terlebih dahulu.');
+    }
+    const created = await createPettyCashExpenseOnSupabase({
+      shift_id: activeShift.id,
+      category: input.category,
+      amount: input.amount,
+      description: input.description,
+      recorded_by: currentUser?.id || null,
+      operator_name: activeShift.operator_name || currentUser?.nama_lengkap || null,
+    });
+    setPettyCashExpenses((prev) => [created, ...prev]);
+    await syncActiveShiftExpectedCashDelta(-created.amount, created.shift_id);
+    setNotifications((prev) => [
+      `Kas keluar Rp ${created.amount.toLocaleString('id-ID')} (${created.category}) dicatat & memotong laci shift.`,
+      ...prev,
+    ]);
+    setNotificationsCount((n) => n + 1);
+  };
+
+  const handleDeletePettyCash = async (expense: PettyCashExpense) => {
+    await deletePettyCashExpenseOnSupabase(expense.id);
+    setPettyCashExpenses((prev) => prev.filter((item) => item.id !== expense.id));
+    await syncActiveShiftExpectedCashDelta(expense.amount, expense.shift_id);
+  };
+
   // Derived state from useDashboardData and selectors
   const startOfDay = useMemo(() => getAsiaJakartaStartOfDay(), []);
   const startOfYesterday = useMemo(() => getAsiaJakartaYesterdayStart(startOfDay), [startOfDay]);
@@ -653,7 +757,10 @@ export default function App() {
   const averageTicketSize = useMemo(() => selectAverageTicketSize(totalSalesToday, successTransactionsCount), [totalSalesToday, successTransactionsCount]);
   const paymentMethodSplits = useMemo(() => selectPaymentMethodSplits(onlineSalesData.rawTxs, offlineQueue), [onlineSalesData.rawTxs, offlineQueue]);
   const membershipTierCounts = useMemo(() => selectMembershipTierCounts(customers), [customers]);
-  const shiftSummary = useMemo(() => selectShiftSummary(activeShift, onlineSalesData.rawTxs, offlineQueue), [activeShift, onlineSalesData.rawTxs, offlineQueue]);
+  const shiftSummary = useMemo(
+    () => selectShiftSummary(activeShift, onlineSalesData.rawTxs, offlineQueue, pettyCashExpenses),
+    [activeShift, onlineSalesData.rawTxs, offlineQueue, pettyCashExpenses]
+  );
   const bookingStats = useMemo(() => selectBookingStatistics(appointments), [appointments]);
   const systemDiagnostics = useMemo(() => selectSystemDiagnostics(userRole, systemSnapshot, clockDrift, integrityReport), [userRole, systemSnapshot, clockDrift, integrityReport]);
   const safeModeViewModel = useMemo(() => ({
@@ -738,6 +845,7 @@ export default function App() {
         fetchCustomers();
         fetchAppointments();
         fetchWalkinQueue();
+        fetchTodayLedger();
         runIntegrityAndAnomalyChecks();
       }
     };
@@ -924,7 +1032,8 @@ export default function App() {
       fetchWalkinQueue(),
       fetchTherapists(),
       fetchDiscounts(),
-      fetchServices()
+      fetchServices(),
+      fetchTodayLedger()
     ])
       .then(() => { if (!isMounted) return; })
       .catch((err) => console.error(isOnline ? "Batch fetch failed" : "Batch offline load failed", err));
@@ -2033,6 +2142,9 @@ export default function App() {
                   therapists={therapists}
                   commissionTxs={onlineSalesData.commissionTxs}
                   offlineQueue={offlineQueue}
+                  barberTips={barberTips}
+                  pettyCashExpenses={pettyCashExpenses}
+                  onOpenLedger={() => setCurrentTab('ledger')}
                 />
               </Suspense>
             ) : (
@@ -2067,6 +2179,7 @@ export default function App() {
                 isAuthReady={isAuthReady}
                 offlineQueue={offlineQueue}
                 onlineTransactions={onlineSalesData.rawTxs}
+                pettyCashExpenses={pettyCashExpenses}
                 therapists={therapists}
                 appointments={appointments}
                 walkinQueue={walkinQueue}
@@ -2117,6 +2230,41 @@ export default function App() {
             </Suspense>
           )}
  
+          {currentTab === 'ledger' && (
+            userRole !== 'Terapis' ? (
+              <Suspense fallback={
+                <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
+                  <div className="w-8 h-8 border-4 border-[#0089CB] border-t-transparent rounded-full animate-spin mx-auto" />
+                  <p className="text-xs text-on-surface-variant font-semibold">Memuat Tip &amp; Kas Keluar...</p>
+                </div>
+              }>
+                <TipsAndPettyCashView
+                  tips={barberTips}
+                  expenses={pettyCashExpenses}
+                  therapists={therapists}
+                  activeShift={activeShift}
+                  isOnline={isOnline}
+                  isLoading={isLoadingLedger}
+                  userRole={userRole}
+                  onRefresh={fetchTodayLedger}
+                  onAddTip={handleAddTip}
+                  onDeleteTip={handleDeleteTip}
+                  onAddExpense={handleAddPettyCash}
+                  onDeleteExpense={handleDeletePettyCash}
+                  onNavigateToPos={() => setCurrentTab('pos')}
+                />
+              </Suspense>
+            ) : (
+              <div className="bg-surface border border-border rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
+                <Lock className="w-12 h-12 text-brand-text mx-auto" />
+                <h3 className="text-base font-semibold text-ink">Akses Tip &amp; Kas Keluar Dibatasi</h3>
+                <p className="text-sm text-on-surface-variant leading-relaxed font-normal">
+                  Menu ini hanya tersedia untuk peran <strong className="font-semibold">Owner/Manager</strong> dan <strong className="font-semibold">Kasir/Front Desk</strong>.
+                </p>
+              </div>
+            )
+          )}
+
           {currentTab === 'history' && (
             userRole !== 'Terapis' ? (
               <Suspense fallback={
@@ -2479,6 +2627,15 @@ export default function App() {
                 >
                   <Receipt className="w-4 h-4 text-brand-text" />
                   <span>Riwayat Hari Ini</span>
+                </button>
+              )}
+              {userRole !== 'Terapis' && (
+                <button 
+                  onClick={() => { setCurrentTab('ledger'); setIsMobileMenuOpen(false); }}
+                  className={`flex items-center gap-3 p-3.5 min-h-[52px] border rounded-2xl cursor-pointer ${currentTab === 'ledger' ? 'bg-brand-soft border-border-brand-soft text-ink-accent font-bold' : 'border-border text-ink-body hover:bg-surface-dim'}`}
+                >
+                  <Wallet className="w-4 h-4 text-brand-text" />
+                  <span>Tip &amp; Kas Keluar</span>
                 </button>
               )}
               <button 

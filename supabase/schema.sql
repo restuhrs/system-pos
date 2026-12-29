@@ -594,3 +594,32 @@ CREATE TABLE store_security_settings (
 );
 
 ALTER TABLE store_security_settings ENABLE ROW LEVEL SECURITY;
+
+-- Tabel catatan tip kapster (terpisah dari omset dan laci penjualan)
+CREATE TABLE barber_tips (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    therapist_id UUID NOT NULL REFERENCES therapists(id) ON DELETE RESTRICT,
+    shift_id UUID NULL REFERENCES cash_shifts(id) ON DELETE SET NULL,
+    amount NUMERIC(12,2) NOT NULL CONSTRAINT chk_barber_tips_amount_positive CHECK (amount > 0),
+    payment_method VARCHAR(30) NOT NULL DEFAULT 'Cash' CONSTRAINT chk_barber_tips_payment_method CHECK (payment_method IN ('Cash', 'QRIS', 'Bank Transfer')),
+    notes TEXT NULL,
+    recorded_by UUID NULL REFERENCES users(id) ON DELETE SET NULL,
+    operator_name TEXT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE barber_tips ENABLE ROW LEVEL SECURITY;
+
+-- Tabel kas keluar / petty cash harian (memotong expected_cash shift aktif)
+CREATE TABLE petty_cash_expenses (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    shift_id UUID NOT NULL REFERENCES cash_shifts(id) ON DELETE RESTRICT,
+    category VARCHAR(60) NOT NULL CONSTRAINT chk_petty_cash_category CHECK (category IN ('Perlengkapan Cukur', 'Kebersihan', 'Konsumsi/Air', 'Operasional', 'Lainnya')),
+    amount NUMERIC(12,2) NOT NULL CONSTRAINT chk_petty_cash_amount_positive CHECK (amount > 0),
+    description TEXT NOT NULL CONSTRAINT chk_petty_cash_description_non_empty CHECK (BTRIM(description) <> ''),
+    recorded_by UUID NULL REFERENCES users(id) ON DELETE SET NULL,
+    operator_name TEXT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE petty_cash_expenses ENABLE ROW LEVEL SECURITY;

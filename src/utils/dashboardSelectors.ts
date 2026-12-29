@@ -305,18 +305,20 @@ export function selectMembershipTierCounts(customers: any[]): { Platinum: number
 
 /**
  * Formulates the active cashier shift summary.
- * expected_cash = starting_cash + shift Cash sales (online + pending offline, deduplicated).
+ * expected_cash = starting_cash + shift Cash sales - shift petty cash expenses.
  */
 export function selectShiftSummary(
   activeShift: any,
   onlineTxs: SelectorOnlineTransaction[],
-  offlineQueue: SelectorOfflineQueueItem[] = []
+  offlineQueue: SelectorOfflineQueueItem[] = [],
+  pettyCashExpenses: Array<{ shift_id?: string | null; amount?: number | null }> = []
 ): {
   id?: string;
   operatorName: string;
   shiftStatus: 'Open' | 'Closed';
   startingCash: number;
   cashSales: number;
+  pettyCashOut: number;
   expectedCash: number;
   shiftDuration: string;
 } {
@@ -327,6 +329,7 @@ export function selectShiftSummary(
       shiftStatus: 'Closed',
       startingCash: 0,
       cashSales: 0,
+      pettyCashOut: 0,
       expectedCash: 0,
       shiftDuration: '00:00'
     };
@@ -390,7 +393,15 @@ export function selectShiftSummary(
   }
 
   const cashSales = Math.round(cashSalesRaw);
-  const expectedCash = Math.round(startingCash + cashSales);
+  const pettyCashOut = Array.isArray(pettyCashExpenses)
+    ? Math.round(
+        pettyCashExpenses.reduce((sum, exp) => {
+          if (activeShift.id && exp?.shift_id && exp.shift_id !== activeShift.id) return sum;
+          return sum + Math.max(0, Number(exp?.amount) || 0);
+        }, 0)
+      )
+    : 0;
+  const expectedCash = Math.max(0, Math.round(startingCash + cashSales - pettyCashOut));
 
   // Calculate shift duration
   let shiftDuration = '00:00';
@@ -409,6 +420,7 @@ export function selectShiftSummary(
     shiftStatus: (activeShift.status as any) || 'Open',
     startingCash,
     cashSales,
+    pettyCashOut,
     expectedCash,
     shiftDuration
   };

@@ -26,7 +26,8 @@ import {
   Scissors
 } from 'lucide-react';
 import CloseShiftModal from './CloseShiftModal';
-import { Therapist } from '../types';
+import { BarberTip, PettyCashExpense, Therapist } from '../types';
+import { summarizeBarberTips, summarizePettyCash } from '../utils/cashLedger';
 import {
   CommissionPeriod,
   SelectorOfflineQueueItem,
@@ -65,6 +66,7 @@ interface DashboardViewProps {
     shiftStatus: 'Open' | 'Closed';
     startingCash: number;
     cashSales?: number;
+    pettyCashOut?: number;
     expectedCash: number;
     shiftDuration: string;
   };
@@ -89,6 +91,9 @@ interface DashboardViewProps {
   therapists?: Therapist[];
   commissionTxs?: SelectorOnlineTransaction[];
   offlineQueue?: SelectorOfflineQueueItem[];
+  barberTips?: BarberTip[];
+  pettyCashExpenses?: PettyCashExpense[];
+  onOpenLedger?: () => void;
 }
 
 function getISOWeekString(dateStr: string): string {
@@ -152,7 +157,10 @@ export default function DashboardView({
   },
   therapists = [],
   commissionTxs = [],
-  offlineQueue = []
+  offlineQueue = [],
+  barberTips = [],
+  pettyCashExpenses = [],
+  onOpenLedger
 }: DashboardViewProps) {
   const {
     finalRevenueSeries = [],
@@ -947,6 +955,71 @@ export default function DashboardView({
         </section>
       )}
 
+      {/* ────────────────── 2c. RINGKASAN TIP KAPSTER & KAS KELUAR HARI INI ────────────────── */}
+      {userRole === 'Owner/Manager' && (() => {
+        const tipSummary = summarizeBarberTips(barberTips, therapists);
+        const pettySummary = summarizePettyCash(pettyCashExpenses, shiftSummary.id);
+        return (
+          <section className="bg-surface rounded-2xl p-6 shadow-premium-md border border-border/60 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-ink">Tip Kapster &amp; Kas Keluar Hari Ini</h3>
+                <p className="text-[11px] text-ink-muted font-medium">
+                  Terpisah dari omset penjualan agar pembukuan tip dan petty cash tetap transparan.
+                </p>
+              </div>
+              {onOpenLedger && (
+                <button
+                  type="button"
+                  onClick={onOpenLedger}
+                  className="min-h-[44px] px-4 rounded-xl bg-brand-soft hover:bg-[#0089CB] text-ink-accent hover:text-white border border-border-brand-soft text-xs font-bold cursor-pointer transition-colors self-start sm:self-auto"
+                >
+                  Kelola Tip &amp; Kas Keluar
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="bg-brand-soft border border-border-brand-soft rounded-xl p-3.5">
+                <span className="text-[10px] font-bold text-ink-accent uppercase tracking-wider block">
+                  Total Tip Kapster ({tipSummary.count})
+                </span>
+                <span className="text-base font-extrabold text-ink font-mono mt-1 block">
+                  Rp {tipSummary.totalAmount.toLocaleString('id-ID')}
+                </span>
+                <span className="text-[10px] text-ink-muted font-semibold mt-0.5 block">
+                  Tunai Rp {tipSummary.cashTotal.toLocaleString('id-ID')} · Non-Tunai Rp {tipSummary.nonCashTotal.toLocaleString('id-ID')}
+                </span>
+              </div>
+
+              <div className="bg-warning-soft border border-warning-border rounded-xl p-3.5">
+                <span className="text-[10px] font-bold text-warning-ink uppercase tracking-wider block">
+                  Total Kas Keluar ({pettySummary.countToday})
+                </span>
+                <span className="text-base font-extrabold text-ink font-mono mt-1 block">
+                  Rp {pettySummary.totalToday.toLocaleString('id-ID')}
+                </span>
+                <span className="text-[10px] text-ink-muted font-semibold mt-0.5 block">
+                  Pengeluaran kecil hari ini
+                </span>
+              </div>
+
+              <div className="bg-surface-dim border border-border rounded-xl p-3.5">
+                <span className="text-[10px] font-bold text-ink-muted uppercase tracking-wider block">
+                  Potongan Laci Shift Aktif
+                </span>
+                <span className="text-base font-extrabold text-danger-ink font-mono mt-1 block">
+                  - Rp {pettySummary.totalActiveShift.toLocaleString('id-ID')}
+                </span>
+                <span className="text-[10px] text-ink-muted font-semibold mt-0.5 block">
+                  Sudah diperhitungkan di ekspektasi laci
+                </span>
+              </div>
+            </div>
+          </section>
+        );
+      })()}
+
       {/* ────────────────── 3. APPOINTMENTS + QUEUE HEALTH + SHIFT OPERATION ────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
@@ -974,6 +1047,11 @@ export default function DashboardView({
                   <div>
                     <span className="text-[9px] font-bold text-ink-muted uppercase tracking-wider block">Laci Kas Ekspektasi</span>
                     <span className="text-sm font-bold text-brand-text font-mono">Rp {shiftSummary.expectedCash.toLocaleString('id-ID')}</span>
+                    {(shiftSummary.pettyCashOut || 0) > 0 && (
+                      <span className="text-[10px] font-semibold text-danger-ink block mt-0.5">
+                        Termasuk kas keluar -Rp {(shiftSummary.pettyCashOut || 0).toLocaleString('id-ID')}
+                      </span>
+                    )}
                   </div>
                   <button 
                     onClick={() => setIsCloseShiftModalOpen(true)}

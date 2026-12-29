@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { RefreshCw, Banknote, AlertCircle } from 'lucide-react';
-import { Appointment, Treatment, CartItem, Customer, Discount, CashShift, OfflineTransaction, Therapist, WalkinQueueEntry } from '../types';
+import { Appointment, Treatment, CartItem, Customer, Discount, CashShift, OfflineTransaction, Therapist, WalkinQueueEntry, PettyCashExpense } from '../types';
 import { safeAddToQueue, saveActiveShift, loadActiveShift, openSecureDB, updateQueuedTransactionCustomer } from '../utils/storageEngine';
 import { compressImage } from '../lib/imageCompressor';
 import { getFlag } from '../utils/featureFlags';
@@ -67,6 +67,7 @@ interface POSTerminalViewProps {
   isAuthReady: boolean;
   offlineQueue?: any[];
   onlineTransactions?: SelectorOnlineTransaction[];
+  pettyCashExpenses?: PettyCashExpense[];
   therapists?: Therapist[];
   appointments?: Appointment[];
   walkinQueue?: WalkinQueueEntry[];
@@ -96,6 +97,7 @@ export default function POSTerminalView({
   isAuthReady,
   offlineQueue = [],
   onlineTransactions = [],
+  pettyCashExpenses = [],
   therapists = [],
   appointments = [],
   walkinQueue = [],
@@ -288,8 +290,8 @@ export default function POSTerminalView({
 
   // Satu sumber kebenaran hitung kas shift, identik dengan DashboardView
   const currentShiftSummary = useMemo(
-    () => selectShiftSummary(activeShift, effectiveOnlineTransactions, offlineQueue),
-    [activeShift, effectiveOnlineTransactions, offlineQueue]
+    () => selectShiftSummary(activeShift, effectiveOnlineTransactions, offlineQueue, pettyCashExpenses),
+    [activeShift, effectiveOnlineTransactions, offlineQueue, pettyCashExpenses]
   );
 
   const persistExpectedCash = async (nextExpectedCash: number) => {
